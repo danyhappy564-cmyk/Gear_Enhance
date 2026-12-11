@@ -283,7 +283,9 @@ public sealed partial class Plugin : BasePlugin
             // Resolve hot status types during plugin startup, before a window is opened.
             GameBridge.RuntimeType("EFT.InGameStatus");
             GameBridge.RuntimeType("EFT.InventoryLogic.BackEndInventoryController");
-            StatPatches.Install(harmony);
+            // Each group stands alone here: one hook the game no longer offers must not take the window and menu with it.
+            foreach (var failed in StatPatches.Install(harmony))
+                Logger.LogError("Gear Enhance: 능력치 효과 연결 실패(나머지 기능은 정상) / stat hook failed: " + failed);
             // Each transcendence effect stands alone: a missing hook disables only that effect.
             foreach (var failed in TranscendPatches.Install(harmony))
                 Logger.LogError("Gear Enhance: 초월 효과 연결 실패(나머지 기능은 정상) / transcendence hook failed: " + failed);
@@ -291,11 +293,12 @@ public sealed partial class Plugin : BasePlugin
             MythicPatches.Note = LogInfo;
             foreach (var failed in MythicPatches.Install(harmony))
                 Logger.LogError("Gear Enhance: 신화 효과 연결 실패(나머지 기능은 정상) / mythic hook failed: " + failed);
-            ItemMarkers.Install(harmony);
+            try { ItemMarkers.Install(harmony); }
+            catch (Exception ex) { Logger.LogError("Gear Enhance: 장비 표식 연결 실패 / item marker hook failed: " + ex.GetBaseException().Message); }
             // Optional: without it plates still register from the insurance · plates window.
             try { InsertWatch.Install(harmony); }
             catch (Exception ex) { Logger.LogError("Gear Enhance: 방탄판 자동 등록 연결 실패(보험·방탄판 창 등록은 정상) / plate auto-register hook failed: " + ex.GetBaseException().Message); }
-            var target = GameBridge.RequiredMethod(GameBridge.RuntimeType("EFT.UI.ItemUiContext"), "GetItemContextInteractions", 2);
+            var target = GameBridge.RequiredMethod(GameBridge.RuntimeType("EFT.UI.ItemUiContext"), "GetItemContextInteractions", 1);
             harmony.Patch(target, postfix: new HarmonyMethod(typeof(Plugin), nameof(MenuPostfix)));
             patched = true;
             Logger.LogInfo("Gear Enhance " + EnhanceProtocol.ModVersion + ": 독립 강화·장비 표식·효과음 로드 · 개발자 옵션 "

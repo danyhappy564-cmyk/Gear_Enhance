@@ -14,7 +14,7 @@ namespace GearEnhance;
 // modified. The per-shot and per-hit hooks (fire rate, malfunction, overheat, armor class,
 // blunt damage) leave at once while nothing is transcended, and otherwise do one cached
 // lookup per weapon or a bounded parent walk per armor part. No new per-frame loops.
-internal static class TranscendPatches
+internal static partial class TranscendPatches
 {
     private static EffectRegistry Registry => StatPatches.Registry;
     private static TranscendTuning Tuning => Registry.TranscendTuning;
@@ -37,20 +37,17 @@ internal static class TranscendPatches
             harmony.Patch(GameBridge.RequiredMethod(shot, "SubscribeToWeapon", 4), postfix: Hook(nameof(RecoilAngle)));
             harmony.Patch(GameBridge.RequiredMethod(shot, "CalculateRecoilParameters", 0), postfix: Hook(nameof(RecoilAngle)));
         });
-        // Fire rate and armor class are one-line getters that the game's JIT inlines into its
-        // callers, so a postfix on the getter is skipped in the shot and hit code (only the
-        // inspection value moved in game). The callers' reads are rewritten instead.
-        Try("발사속도 / fire rate", () => WrapReads(harmony, Getter(weapon, "FireRate"),
-            Nested(Required("EFT.Player+FirearmController")), nameof(FireRateReads), "AutomaticFireOperation"));
+        // Fire rate is compiled into the shot code (no hook on its getter takes there); the burst operation's shot
+        // interval is set once it is built, which is what the shot code would have read (fire rate check below).
         // In-game report (2026-10-24): full auto still fired at the base rate after the
         // rewrite. The burst operation's shot interval is checked and set once it is built.
         Try("발사속도 확인 / fire rate check", () =>
         {
             var operation = Nested(Required("EFT.Player+FirearmController")).FirstOrDefault(t => t.Name == "AutomaticFireOperation")
                 ?? throw new TypeLoadException("AutomaticFireOperation");
-            shotsTime = AccessTools.Field(operation, "_shotsTime") ?? throw new MissingFieldException(operation.Name, "_shotsTime");
+            shotsTime = AccessTools.Property(operation, "_shotsTime") ?? throw new MissingFieldException(operation.Name, "_shotsTime");
             var ctor = operation.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                .SingleOrDefault(c => c.GetParameters().Length == 1) ?? throw new MissingMethodException(operation.Name, ".ctor(controller)");
+                .SingleOrDefault(c => c.GetParameters().Length == 1 && c.GetParameters()[0].ParameterType != typeof(IntPtr)) ?? throw new MissingMethodException(operation.Name, ".ctor(controller)");
             harmony.Patch(ctor, postfix: Hook(nameof(AutomaticCreated)));
             // Overheating resets the interval from the base rate in Update; corrected ones redo it.
             harmony.Patch(GameBridge.RequiredMethod(operation, "Update", 1), postfix: Hook(nameof(AutomaticUpdated)));
@@ -61,16 +58,7 @@ internal static class TranscendPatches
         Try("과열 / overheat", () => harmony.Patch(GameBridge.RequiredMethod(weapon, "GetShotOverheat", 3), postfix: Hook(nameof(Overheat))));
         Try("고장 / malfunction", () => harmony.Patch(GameBridge.RequiredMethod(Required("EFT.Player+FirearmController"),
             "GetTotalMalfunctionChance", 7), postfix: Hook(nameof(Malfunction))));
-        Try("방어등급 / armor class", () => WrapReads(harmony, Getter(armor, "ArmorClass"),
-            Nested(armor, Required("EFT.InventoryLogic.ArmorHolderComponent"), Required("EFT.InventoryLogic.ArmorPlatesFormatter"),
-                Required("EFT.UI.MultiLineInfo")).Append(Required("EFT.Player")), nameof(ArmorClassReads), "SetPenetrationStatus", "ApplyDamage"));
-        Try("둔탁상 / blunt damage", () => harmony.Patch(GameBridge.RequiredMethod(armor, "ApplyDamage", 7), transpiler: Hook(nameof(BluntRead))));
-        Try("상인 판매가 / trader price", () =>
-        {
-            var price = Required("EFT.Trading.PriceCalculator");
-            harmony.Patch(GameBridge.RequiredMethod(price, "CalculateBasePriceForSingleItem", 3), transpiler: Hook(nameof(PlainDurabilityReads)));
-            harmony.Patch(GameBridge.RequiredMethod(price, "CalculateBuyoutBasePriceForSingleItem", 4), transpiler: Hook(nameof(PlainDurabilityReads)));
-        });
+        InstallScopes(harmony, Try);
         Try("검사 화면 수치 / inspection values", () =>
         {
             var attributeIds = Required("EFT.InventoryLogic.EItemAttributeId");
@@ -89,19 +77,10 @@ internal static class TranscendPatches
     // Returns null when Realism is absent or the hook went in, else the reason.
     internal static string InstallRealism(Harmony harmony, out bool installed)
     {
+        // The armor class and blunt values are changed on the template for the length of ApplyDamage, before any
+        // other prefix runs (ours goes first), so a ballistics mod reading the template sees them as well.
         installed = false;
-        var realism = AccessTools.TypeByName("RealismMod.ApplyArmorDamagePatch");
-        var prefix = realism == null ? null : AccessTools.Method(realism, "Prefix");
-        if (prefix == null) return null;
-        try
-        {
-            harmony.Patch(prefix, transpiler: Hook(nameof(BluntRead)));
-            // Its class reads are inlined like the game's; a prefix without any is left as it is.
-            harmony.Patch(prefix, transpiler: Hook(nameof(ArmorClassReads)));
-            installed = true;
-            return null;
-        }
-        catch (Exception ex) { return ex.GetBaseException().Message; }
+        return null;
     }
 
     private static Type Required(string name) => GameBridge.RuntimeType(name) ?? throw new TypeLoadException(name);
@@ -124,78 +103,6 @@ internal static class TranscendPatches
         return seen;
     }
 
-    // Methods declared on the types whose IL calls the getter: a call or callvirt opcode followed
-    // by the getter's token. Only same-module callers carry that token, which is all of them
-    // here (the getters and the callers are in Assembly-CSharp).
-    internal static List<MethodBase> Callers(IEnumerable<Type> types, MethodInfo getter)
-    {
-        var token = getter.MetadataToken;
-        var found = new List<MethodBase>();
-        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        foreach (var type in types)
-        {
-            if (type.IsGenericTypeDefinition) continue;
-            foreach (var method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
-            {
-                if (method.IsAbstract || method.ContainsGenericParameters || method.Module != getter.Module) continue;
-                byte[] il;
-                try { il = method.GetMethodBody()?.GetILAsByteArray(); }
-                catch (Exception) { continue; }
-                if (il != null && CallsToken(il, token)) found.Add(method);
-            }
-        }
-        return found;
-    }
-
-    internal static bool CallsToken(byte[] il, int token)
-    {
-        for (var i = 0; i + 4 < il.Length; i++)
-            if ((il[i] == 0x28 || il[i] == 0x6F) && BitConverter.ToInt32(il, i + 1) == token) return true;
-        return false;
-    }
-
-    // Rewrites every caller; the named callers (the shot and hit code) must be among them.
-    private static void WrapReads(Harmony harmony, MethodInfo getter, IEnumerable<Type> types, string transpiler, params string[] required)
-    {
-        var callers = Callers(types, getter);
-        foreach (var name in required)
-            if (!callers.Any(m => m.Name == name || m.DeclaringType?.Name == name))
-                throw new MissingMethodException("caller of " + getter.DeclaringType?.Name + "." + getter.Name, name);
-        var failed = new List<string>();
-        foreach (var caller in callers)
-        {
-            try { harmony.Patch(caller, transpiler: Hook(transpiler)); }
-            catch (Exception ex) { failed.Add(caller.DeclaringType?.Name + "." + caller.Name + ": " + ex.GetBaseException().Message); }
-        }
-        if (failed.Count > 0) throw new InvalidOperationException(string.Join("; ", failed));
-        Plugin.LogInfo($"초월 {getter.DeclaringType?.Name}.{getter.Name} 읽기 치환 {callers.Count}곳: "
-            + string.Join(", ", callers.Select(m => m.DeclaringType?.Name + "." + m.Name)));
-    }
-
-    // `x.Getter` → Read(x, x.Getter): the owner is kept on the stack with Dup, like BluntRead.
-    private static IEnumerable<CodeInstruction> WrapCalls(IEnumerable<CodeInstruction> instructions, string owner, string getter, string read)
-    {
-        foreach (var instruction in instructions)
-        {
-            if ((instruction.opcode == OpCodes.Call || instruction.opcode == OpCodes.Callvirt) && instruction.operand is MethodInfo method
-                && method.Name == getter && method.DeclaringType?.FullName == owner)
-            {
-                var duplicate = new CodeInstruction(OpCodes.Dup);
-                duplicate.MoveLabelsFrom(instruction);
-                duplicate.MoveBlocksFrom(instruction);
-                yield return duplicate;
-                yield return instruction;
-                yield return new CodeInstruction(OpCodes.Call, Method(read));
-            }
-            else yield return instruction;
-        }
-    }
-
-    private static IEnumerable<CodeInstruction> FireRateReads(IEnumerable<CodeInstruction> instructions) =>
-        WrapCalls(instructions, "EFT.InventoryLogic.Weapon", "get_FireRate", nameof(ShotFireRate));
-
-    private static IEnumerable<CodeInstruction> ArmorClassReads(IEnumerable<CodeInstruction> instructions) =>
-        WrapCalls(instructions, "EFT.InventoryLogic.ArmorComponent", "get_ArmorClass", nameof(ReadArmorClass));
     private static HarmonyMethod Hook(string name) => new HarmonyMethod(typeof(TranscendPatches), name);
     private static MethodInfo Method(string name) => typeof(TranscendPatches).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic);
 
@@ -295,7 +202,7 @@ internal static class TranscendPatches
         return rate;
     }
 
-    private static FieldInfo shotsTime;
+    private static PropertyInfo shotsTime;
     // Only operations whose rewritten read did not take: every other one leaves the postfix at
     // the lookup. The reflection below runs per frame only for these, only while firing.
     private sealed class CorrectedFire { internal object Weapon; internal int Rate; }
@@ -466,35 +373,6 @@ internal static class TranscendPatches
         return GameBridge.Get(template, "ArmorClass") is int named ? named : GameBridge.Get(template, "armorClass") is int field ? field : 0;
     }
 
-    private static bool Reads(CodeInstruction instruction, string name) =>
-        instruction.opcode == OpCodes.Ldfld && instruction.operand is FieldInfo field && field.Name == name
-        || (instruction.opcode == OpCodes.Call || instruction.opcode == OpCodes.Callvirt)
-            && instruction.operand is MethodInfo method && method.Name == "get_" + name;
-
-    // `component.Template.BluntThroughput` → Blunt(component, that value). The component is
-    // kept on the stack with Dup, like StatPatches.PenaltyDisplay.
-    private static IEnumerable<CodeInstruction> BluntRead(IEnumerable<CodeInstruction> instructions)
-    {
-        var list = instructions.ToList();
-        var replaced = 0;
-        for (var i = 0; i < list.Count; i++)
-        {
-            if (i + 1 < list.Count && Reads(list[i], "Template") && Reads(list[i + 1], "BluntThroughput"))
-            {
-                var duplicate = new CodeInstruction(OpCodes.Dup);
-                duplicate.MoveLabelsFrom(list[i]);
-                duplicate.MoveBlocksFrom(list[i]);
-                yield return duplicate;
-                yield return list[i];
-                yield return list[++i];
-                yield return new CodeInstruction(OpCodes.Call, Method(nameof(Blunt)));
-                replaced++;
-            }
-            else yield return list[i];
-        }
-        if (replaced == 0) throw new MissingFieldException("ArmorComponent.Template.BluntThroughput");
-    }
-
     // Trader prices rate durability against the template maximum with no limit. Items with
     // added max durability are priced as if it were not there (server does flea and Fence).
     internal static float PlainMax(object component, float max)
@@ -519,85 +397,7 @@ internal static class TranscendPatches
         return id == null ? 0 : Registry.Grant(id);
     }
 
-    private static IEnumerable<CodeInstruction> PlainDurabilityReads(IEnumerable<CodeInstruction> instructions)
-    {
-        var replaced = 0;
-        foreach (var instruction in instructions)
-        {
-            if (instruction.opcode == OpCodes.Ldfld && instruction.operand is FieldInfo field
-                && field.DeclaringType?.FullName == "EFT.InventoryLogic.RepairableComponent"
-                && (field.Name == "MaxDurability" || field.Name == "Durability"))
-            {
-                var duplicate = new CodeInstruction(OpCodes.Dup);
-                duplicate.MoveLabelsFrom(instruction);
-                duplicate.MoveBlocksFrom(instruction);
-                yield return duplicate;
-                yield return instruction;
-                yield return new CodeInstruction(OpCodes.Call, Method(field.Name == "MaxDurability" ? nameof(PlainMax) : nameof(PlainDurability)));
-                replaced++;
-            }
-            else yield return instruction;
-        }
-        if (replaced == 0) throw new MissingFieldException("RepairableComponent.MaxDurability");
-    }
 
-    // Inspection values follow the real ones: the weapon's own `Recoil back` and fire rate
-    // attributes are wrapped once when it is created; the wrappers read the records when shown.
-    // Math.Round is Mathf.RoundToInt's rounding (to even), without needing Unity in tests.
     private static object recoilBackId, fireRateId;
     private static bool displayReported;
-
-    private static void WeaponCreated(object __instance)
-    {
-        try
-        {
-            foreach (var attribute in GameBridge.Items(GameBridge.Get(__instance, "Attributes")))
-            {
-                var id = GameBridge.Get(attribute, "Id");
-                if (Equals(id, recoilBackId)) WrapRecoilBack(__instance, attribute);
-                else if (Equals(id, fireRateId)) WrapFireRate(__instance, attribute);
-            }
-        }
-        catch (Exception ex)
-        {
-            if (displayReported) return;
-            displayReported = true;
-            Plugin.LogError("Gear Enhance: 초월 검사 화면 수치 연결 실패(효과는 정상). Inspection value hook failed (effects still work): " + ex);
-        }
-    }
-
-    internal static void WrapRecoilBack(object weapon, object attribute)
-    {
-        if (!(GameBridge.Get(attribute, "Base") is Func<float> value) || !(GameBridge.Get(attribute, "Delta") is Func<float> delta)
-            || !(GameBridge.Get(attribute, "StringValue") is Func<string> text)) return;
-        Func<float> scaled = () =>
-        {
-            var original = delta();
-            var reduction = Horizontal(weapon);
-            return reduction > 0 ? (float)((1 + original) * (1 - reduction / 100) - 1) : original;
-        };
-        GameBridge.Set(attribute, "Delta", scaled);
-        GameBridge.Set(attribute, "StringValue", (Func<string>)(() =>
-            Horizontal(weapon) > 0 ? ((int)Math.Round(value() * (1 + scaled()))).ToString() : text()));
-    }
-
-    internal static void WrapFireRate(object weapon, object attribute)
-    {
-        if (!(GameBridge.Get(attribute, "Base") is Func<float> value) || !(GameBridge.Get(attribute, "StringValue") is Func<string> text)) return;
-        GameBridge.Set(attribute, "Base", (Func<float>)(() =>
-        {
-            var rate = value();
-            return rate + FireRateBonus(weapon, rate);
-        }));
-        GameBridge.Set(attribute, "StringValue", (Func<string>)(() =>
-        {
-            var shown = text();
-            var rate = value();
-            var bonus = FireRateBonus(weapon, rate);
-            if (bonus == 0 || string.IsNullOrEmpty(shown)) return shown;
-            var digits = 0;
-            while (digits < shown.Length && char.IsDigit(shown[digits])) digits++;
-            return digits == 0 ? shown : ((int)Math.Round(rate) + bonus) + shown.Substring(digits);
-        }));
-    }
 }

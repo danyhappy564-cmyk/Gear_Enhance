@@ -14,32 +14,83 @@ internal static class StatPatches
     // 1.4.0 status panel: true while it reads the game's own values (every hook returns at once).
     [ThreadStatic] internal static bool Raw;
 
-    internal static void Install(Harmony harmony)
+    internal static List<string> Install(Harmony harmony)
     {
+        var failed = new List<string>();
+        void Try(string what, Action install)
+        {
+            try { install(); }
+            catch (Exception ex) { failed.Add(what + ": " + ex.GetBaseException().Message); }
+        }
         var weapon = RequiredType("EFT.InventoryLogic.Weapon");
         var armor = RequiredType("EFT.InventoryLogic.ArmorComponent");
-        PatchGetter(harmony, weapon, "RecoilDelta", nameof(Recoil));
-        PatchGetter(harmony, weapon, "ErgonomicsTotal", nameof(Ergonomics));
-        PatchGetter(harmony, weapon, "TotalShotgunDispersion", nameof(Precision));
-        harmony.Patch(GameBridge.RequiredMethod(weapon, "GetTotalCenterOfImpact", 1),
-            postfix: Hook(nameof(Precision)));
+        Try("반동 / recoil", () => PatchGetter(harmony, weapon, "RecoilDelta", nameof(Recoil)));
+        Try("인체공학 / ergonomics", () => PatchGetter(harmony, weapon, "ErgonomicsTotal", nameof(Ergonomics)));
+        Try("산탄 확산 / shotgun spread", () => PatchGetter(harmony, weapon, "TotalShotgunDispersion", nameof(Precision)));
+        Try("정밀도 / precision", () => harmony.Patch(GameBridge.RequiredMethod(weapon, "GetTotalCenterOfImpact", 1),
+            postfix: Hook(nameof(Precision))));
+        // The game folds these getters into the penalty sums it builds (EquipmentPenaltyComponent's lambdas,
+        // one per armor piece), so those sums are patched as well; the getters still serve the other readers.
         foreach (var property in new[] { "SpeedPenalty", "MousePenalty", "WeaponErgonomicPenalty" })
-            PatchGetter(harmony, armor, property, nameof(Mobility));
-        var damage = GameBridge.RequiredMethod(armor, "ApplyDurabilityDamage", 2);
-        if (damage.GetParameters()[0].ParameterType != typeof(float))
-            throw new MissingMethodException("ArmorComponent.ApplyDurabilityDamage(float, ...)");
-        harmony.Patch(damage, prefix: Hook(nameof(Durability)));
-        var profiles = GameBridge.RequiredMethod(RequiredType("EFT.EftClientBackendSession"), "GetProfiles", 0);
-        if (profiles.ReturnType != typeof(Task)) throw new MissingMethodException("GetProfiles must return Task");
-        harmony.Patch(profiles, prefix: Hook(nameof(ProfilesPrefix)), postfix: Hook(nameof(ProfilesPostfix)));
+            Try("이동 불이익 / mobility " + property, () => PatchGetter(harmony, armor, property, nameof(Mobility)));
+        Try("이동 불이익 합계 / mobility sums", () => PatchPenaltySums(harmony));
+        Try("내구도 / durability", () =>
+        {
+            var damage = GameBridge.RequiredMethod(armor, "ApplyDurabilityDamage", 2);
+            if (damage.GetParameters()[0].ParameterType != typeof(float))
+                throw new MissingMethodException("ArmorComponent.ApplyDurabilityDamage(float, ...)");
+            harmony.Patch(damage, prefix: Hook(nameof(Durability)));
+        });
+        Try("프로필 동기화 / profile sync", () =>
+        {
+            var profiles = GameBridge.RequiredMethod(RequiredType("EFT.EftClientBackendSession"), "GetProfiles", 1);
+            harmony.Patch(profiles, prefix: Hook(nameof(ProfilesPrefix)), postfix: Hook(nameof(ProfilesPostfix)));
+        });
+        return failed;
+    }
 
-        // Native inspection cards include the carrier's own template penalties.
-        // Preserve the owner on the stack when reading its template so only that
-        // item's contribution is scaled, alongside patched plate getters.
+    // EquipmentPenaltyComponent+<>c.<.ctor>b__1_N(CompositeArmorComponent) return one armor piece's penalty;
+    // the ones that read SpeedPenalty / MousePenalty / WeaponErgonomicPenalty get the mobility scaling.
+    private static void PatchPenaltySums(Harmony harmony)
+    {
         var penalty = RequiredType("EFT.InventoryLogic.EquipmentPenaltyComponent");
-        foreach (var type in new[] { penalty }.Concat(penalty.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)))
-        foreach (var method in AccessTools.GetDeclaredMethods(type).Where(m => m.GetMethodBody() != null))
-            harmony.Patch(method, transpiler: Hook(nameof(PenaltyDisplay)));
+        var lambdas = penalty.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(m => m.ReturnType == typeof(float) && m.GetParameters().Length == 1
+                && m.GetParameters()[0].ParameterType.Name == "CompositeArmorComponent")
+            .ToList();
+        var hooked = 0;
+        foreach (var method in lambdas.Where(m => PenaltyReader(m)))
+        {
+            harmony.Patch(method, postfix: Hook(nameof(MobilitySum)));
+            hooked++;
+        }
+        if (hooked == 0) throw new MissingMethodException("EquipmentPenaltyComponent penalty lambdas");
+    }
+
+    // The interop marks which getters a native method body folded in (InlinedInto on the getter names the lambda).
+    private static bool PenaltyReader(MethodInfo lambda)
+    {
+        var armor = RequiredType("EFT.InventoryLogic.ArmorComponent");
+        foreach (var property in new[] { "SpeedPenalty", "MousePenalty", "WeaponErgonomicPenalty" })
+        {
+            var getter = AccessTools.PropertyGetter(armor, property);
+            if (getter == null) continue;
+            foreach (var data in getter.GetCustomAttributesData().Where(a => a.AttributeType.Name == "InlinedIntoAttribute"))
+                if (data.ConstructorArguments.Count > 0 && data.ConstructorArguments[0].Value is IEnumerable<CustomAttributeTypedArgument> names
+                    && names.Any(n => (n.Value as string)?.Contains("." + lambda.Name + "(") == true))
+                    return true;
+        }
+        return false;
+    }
+
+    private static void MobilitySum(object __0, ref float __result)
+    {
+        if (Raw || __result == 0) return;
+        var armor = __0 is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase native
+            ? native.TryCast<EFT.InventoryLogic.ArmorComponent>() : null;
+        if (armor == null) return;
+        Mobility(armor, ref __result);
     }
 
     private static Type RequiredType(string name) => GameBridge.RuntimeType(name) ?? throw new TypeLoadException(name);
@@ -157,42 +208,19 @@ internal static class StatPatches
     // Last loaded backend session, for the background sync of mail-returned gear.
     internal static object Session;
     private static void ProfilesPrefix() { Registry.Clear(); ItemMarkers.Clear(); }
-    private static void ProfilesPostfix(object __instance, ref Task __result)
+    // The game's profile task is a native one: it cannot be wrapped, so it is watched and the sync runs after it.
+    private static void ProfilesPostfix(object __instance, Il2CppSystem.Threading.Tasks.Task __result)
     {
         Session = __instance;
-        __result = AfterProfiles(__result, __instance);
+        _ = AfterProfiles(__result, __instance);
     }
-    private static async Task AfterProfiles(Task original, object session)
+    private static async Task AfterProfiles(Il2CppSystem.Threading.Tasks.Task original, object session)
     {
-        await original;
-        if (Plugin.Instance != null) await Plugin.Instance.SyncEffects(session);
-    }
-
-    private static float DisplayPenalty(object component, float value)
-    {
-        var amount = Amount(GameBridge.Get(component, "Item"), EnhancePath.Mobility, true);
-        return amount > 0 && value < 0 ? EnhanceEffects.Reduce(value, amount) : value;
-    }
-    private static IEnumerable<CodeInstruction> PenaltyDisplay(IEnumerable<CodeInstruction> instructions)
-    {
-        var list = instructions.ToList();
-        for (var i = 0; i < list.Count; i++)
+        try
         {
-            var field = list[i];
-            if (i + 1 < list.Count && field.opcode == OpCodes.Ldfld && field.operand is FieldInfo info
-                && info.Name == "Template" && info.DeclaringType.FullName == "EFT.InventoryLogic.EquipmentPenaltyComponent"
-                && list[i + 1].operand is MethodInfo getter &&
-                (getter.Name == "get_SpeedPenaltyPercent" || getter.Name == "get_MousePenalty" || getter.Name == "get_WeaponErgonomicPenalty"))
-            {
-                var duplicate = new CodeInstruction(OpCodes.Dup);
-                duplicate.MoveLabelsFrom(field);
-                duplicate.MoveBlocksFrom(field);
-                yield return duplicate;
-                yield return field;
-                yield return list[++i];
-                yield return new CodeInstruction(OpCodes.Call, typeof(StatPatches).GetMethod(nameof(DisplayPenalty), BindingFlags.Static | BindingFlags.NonPublic));
-            }
-            else yield return field;
+            for (var waited = 0; original != null && !original.IsCompleted && waited < 600; waited++) await Task.Delay(100);
+            if (Plugin.Instance != null) await Plugin.Instance.SyncEffects(session);
         }
+        catch (Exception ex) { Plugin.LogInfo("프로필 뒤 강화 효과 동기화 실패: " + ex.GetBaseException().Message); }
     }
 }
