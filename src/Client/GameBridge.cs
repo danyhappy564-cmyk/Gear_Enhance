@@ -136,7 +136,9 @@ internal static class GameBridge
             for (var current = type; current != null && member == null; current = current.BaseType)
             {
                 var declared = current.GetProperty(name, flags);
+#pragma warning disable P5005 // property first; the field lookup only covers the mod's own types
                 member = declared?.GetGetMethod(true) != null ? declared : current.GetField(name, flags);
+#pragma warning restore P5005
             }
             if (member != null) members.TryAdd((type, name), member);
         }
