@@ -51,6 +51,7 @@ internal static class StatPatches
 
     // EquipmentPenaltyComponent+<>c.<.ctor>b__1_N(CompositeArmorComponent) return one armor piece's penalty;
     // the ones that read SpeedPenalty / MousePenalty / WeaponErgonomicPenalty get the mobility scaling.
+    // Each shares its native body with a twin lambda that reads the same property, so the twin is scaled too (same value).
     private static void PatchPenaltySums(Harmony harmony)
     {
         var penalty = RequiredType("EFT.InventoryLogic.EquipmentPenaltyComponent");

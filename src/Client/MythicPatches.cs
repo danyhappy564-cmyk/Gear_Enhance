@@ -25,6 +25,7 @@ internal static class MythicPatches
     private static object[] wornSlots;
     private static object world, mainEquipment;
     private static string mainProfile;
+    private static int mainRaidId = -1;
     private static bool reported;
     // Worn armor slots whose mythic level reduces damage: the highest one counts, never a sum.
     private static readonly string[] ArmorSlots = { "ArmorVest", "TacticalVest", "Headwear", "FaceCover", "Eyewear" };
@@ -49,7 +50,12 @@ internal static class MythicPatches
             shotDamage = AccessTools.Property(shot, "Damage") ?? throw new MissingFieldException("Shot.Damage");
             shotPenetration = AccessTools.Property(shot, "PenetrationPower") ?? throw new MissingFieldException("Shot.PenetrationPower");
             if (shotDamage.PropertyType != typeof(float) || shotPenetration.PropertyType != typeof(float)) throw new MissingFieldException("Shot.Damage float");
-            harmony.Patch(GameBridge.RequiredMethod(Required("EFT.Ballistics.BallisticsCalculator"), "CreateShot", 8), postfix: Hook(nameof(Bullet)));
+            // This game names the shooter by raid id (int playerRaidId, 9 parameters); older builds by profile id (string, 8).
+            var calculator = Required("EFT.Ballistics.BallisticsCalculator");
+            var byRaidId = Array.Find(calculator.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance),
+                m => m.Name == "CreateShot" && Array.Exists(m.GetParameters(), p => p.Name == "playerRaidId" && p.ParameterType == typeof(int)));
+            if (byRaidId != null) harmony.Patch(byRaidId, postfix: Hook(nameof(BulletByRaidId)));
+            else harmony.Patch(GameBridge.RequiredMethod(calculator, "CreateShot", 8), postfix: Hook(nameof(Bullet)));
         });
         Try("신화 추가 보호 부위 / mythic zones", () =>
         {
@@ -95,9 +101,21 @@ internal static class MythicPatches
             var player = GameBridge.Get(current, "MainPlayer");
             mainProfile = GameBridge.Get(player, "ProfileId")?.ToString();
             mainEquipment = GameBridge.Get(GameBridge.Get(player, "Inventory"), "Equipment");
+            mainRaidId = GameBridge.Get(player, "PlayerId") is int id ? id : -1;
         }
         profile = mainProfile; equipment = mainEquipment;
         return profile != null;
+    }
+
+    private static void BulletByRaidId(object __result, int playerRaidId, object weapon)
+    {
+        try
+        {
+            if (!Registry.HasMythic || __result == null || weapon == null) return;
+            if (!Main(out _, out _) || playerRaidId != mainRaidId) return;
+            Boost(__result, weapon);
+        }
+        catch (Exception ex) { Report(ex); }
     }
 
     private static void Bullet(object __result, string player, object weapon)
@@ -105,13 +123,19 @@ internal static class MythicPatches
         try
         {
             if (!Registry.HasMythic || __result == null || weapon == null || player == null) return;
-            var level = Registry.MythicLevel(CloneLinks.EffectId(weapon) ?? "");
-            if (level <= 0 || !Main(out var profile, out _) || player != profile) return;
-            var factor = (float)(1 + MythicEffects.WeaponPercent(level, Registry.MythicTuning) / 100);
-            shotDamage.SetValue(__result, (float)shotDamage.GetValue(__result) * factor);
-            shotPenetration.SetValue(__result, (float)shotPenetration.GetValue(__result) * factor);
+            if (!Main(out var profile, out _) || player != profile) return;
+            Boost(__result, weapon);
         }
         catch (Exception ex) { Report(ex); }
+    }
+
+    private static void Boost(object shot, object weapon)
+    {
+        var level = Registry.MythicLevel(CloneLinks.EffectId(weapon) ?? "");
+        if (level <= 0) return;
+        var factor = (float)(1 + MythicEffects.WeaponPercent(level, Registry.MythicTuning) / 100);
+        shotDamage.SetValue(shot, (float)shotDamage.GetValue(shot) * factor);
+        shotPenetration.SetValue(shot, (float)shotPenetration.GetValue(shot) * factor);
     }
 
     private static void Zone(object __instance, object[] __args, ref bool __result)
