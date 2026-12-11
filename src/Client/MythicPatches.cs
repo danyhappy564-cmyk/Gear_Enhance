@@ -16,7 +16,7 @@ namespace GearEnhance;
 internal static class MythicPatches
 {
     private static EffectRegistry Registry => StatPatches.Registry;
-    private static FieldInfo shotDamage, shotPenetration;
+    private static PropertyInfo shotDamage, shotPenetration; // game fields are properties here
     private static PropertyInfo ownerRoot, worldInstance, plateMask;
     private static Func<object> readWorld;
     private static PropertyInfo readWorldProperty;
@@ -46,9 +46,9 @@ internal static class MythicPatches
         Try("신화 탄 데미지·관통 / mythic bullets", () =>
         {
             var shot = Required("EFT.Ballistics.Shot");
-            shotDamage = AccessTools.Field(shot, "Damage") ?? throw new MissingFieldException("Shot.Damage");
-            shotPenetration = AccessTools.Field(shot, "PenetrationPower") ?? throw new MissingFieldException("Shot.PenetrationPower");
-            if (shotDamage.FieldType != typeof(float) || shotPenetration.FieldType != typeof(float)) throw new MissingFieldException("Shot.Damage float");
+            shotDamage = AccessTools.Property(shot, "Damage") ?? throw new MissingFieldException("Shot.Damage");
+            shotPenetration = AccessTools.Property(shot, "PenetrationPower") ?? throw new MissingFieldException("Shot.PenetrationPower");
+            if (shotDamage.PropertyType != typeof(float) || shotPenetration.PropertyType != typeof(float)) throw new MissingFieldException("Shot.Damage float");
             harmony.Patch(GameBridge.RequiredMethod(Required("EFT.Ballistics.BallisticsCalculator"), "CreateShot", 8), postfix: Hook(nameof(Bullet)));
         });
         Try("신화 추가 보호 부위 / mythic zones", () =>

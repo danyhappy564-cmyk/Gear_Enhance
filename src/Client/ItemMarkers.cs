@@ -16,14 +16,14 @@ internal static class ItemMarkers
     private static readonly HashSet<string> unknown = new HashSet<string>();
     private static MethodInfo update, updateColor;
     private static readonly string[] LoadingStates = { "IsBeingLoadedAmmo", "IsBeingLoadedMagazine", "IsBeingUnloadedMagazine" };
-    private static FieldInfo background;
+    private static PropertyInfo background; // game fields are properties here
     internal static void Install(Harmony harmony)
     {
         var grid = GameBridge.RuntimeType("EFT.UI.DragAndDrop.GridItemView") ?? throw new TypeLoadException("GridItemView");
         var basic = GameBridge.RuntimeType("EFT.UI.DragAndDrop.ItemView") ?? throw new TypeLoadException("ItemView");
         update = GameBridge.RequiredMethod(grid, "UpdateInfo", 0);
         updateColor = GameBridge.RequiredMethod(basic, "UpdateColor", 0);
-        background = AccessTools.Field(basic, "BackgroundColor") ?? throw new MissingFieldException("ItemView.BackgroundColor");
+        background = AccessTools.Property(basic, "BackgroundColor") ?? throw new MissingFieldException("ItemView.BackgroundColor");
         harmony.Patch(update, postfix: new HarmonyMethod(typeof(ItemMarkers), nameof(AfterUpdate)));
         harmony.Patch(GameBridge.RequiredMethod(grid, "GetItemName", 1),
             postfix: new HarmonyMethod(typeof(ItemMarkers), nameof(Name)));

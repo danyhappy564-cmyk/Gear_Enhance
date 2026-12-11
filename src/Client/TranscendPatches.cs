@@ -45,7 +45,7 @@ internal static partial class TranscendPatches
         {
             var operation = Nested(Required("EFT.Player+FirearmController")).FirstOrDefault(t => t.Name == "AutomaticFireOperation")
                 ?? throw new TypeLoadException("AutomaticFireOperation");
-            shotsTime = AccessTools.Property(operation, "_shotsTime") ?? throw new MissingFieldException(operation.Name, "_shotsTime");
+            shotsTime = AccessTools.Property(operation, "_shotTime") ?? AccessTools.Property(operation, "_shotsTime") ?? throw new MissingFieldException(operation.Name, "_shotTime");
             var ctor = operation.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
                 .SingleOrDefault(c => c.GetParameters().Length == 1 && c.GetParameters()[0].ParameterType != typeof(IntPtr)) ?? throw new MissingMethodException(operation.Name, ".ctor(controller)");
             harmony.Patch(ctor, postfix: Hook(nameof(AutomaticCreated)));
