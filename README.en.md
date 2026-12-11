@@ -5,15 +5,17 @@
 
 ## Changelog
 
-The full changelog (47 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-005.md`](changelog/CHANGELOG-005.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (48 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-005.md`](changelog/CHANGELOG-005.md)). Per-release summaries: [Releases](../../releases).
 
-# Equipment Enhancement — Gear Enhance 1.4.3
+# Equipment Enhancement — Gear Enhance 2.0.0
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-후원하기-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
 If you enjoy the mod, please consider a donation: https://buymeacoffee.com/real_feels
 
-A client and server mod for SPT **4.1.6**. Right-click a weapon or armor in your stash to open **장비 강화 (Enhance gear)**, review the selected attribute, effects, success chance, cost, and failure outcome, then make an attempt. Armor plates and soft armor are enhanced with their parent armor and have no separate menu.
+A client and server mod for SPT **5.0**. Right-click a weapon or armor in your stash to open **장비 강화 (Enhance gear)**, review the selected attribute, effects, success chance, cost, and failure outcome, then make an attempt. Armor plates and soft armor are enhanced with their parent armor and have no separate menu.
+
+**2.0.0**: Ported to SPT 5.0. Features, settings, and the protocol version (13) are the same as 1.4.3.
 
 **1.4.3**: EquipmentIsEternal compatibility — equipment returned by that mod after death keeps its enhancements, and no enhancement insurance copy is sent (server changes only).
 
@@ -34,12 +36,12 @@ A client and server mod for SPT **4.1.6**. Right-click a weapon or armor in your
 
 Design documents: [Detailed design](docs/DESIGN-1.4.0.md) · [One-page summary](docs/DESIGN-1.4.0-SUMMARY.md). Design documents and changelogs retain some values from before balancing; use the descriptions below for current defaults.
 
-## Installation / Updating from 1.4.2
+## Installation
 
 1. Close the server and game, and back up your profile.
-2. Extract `GearEnhance-1.4.3.zip` into your SPT **4.1.6** folder, replacing both `BepInEx/plugins/GearEnhance/` and `SPT_Runtime/user/mods/GearEnhance/`.
-3. **Update both the client and server to 1.4.3**, including `BepInEx/plugins/GearEnhance/fonts/` (Noto Sans KR, Rajdhani, and font licenses) and `lang/` (Russian, Chinese, and a blank translation template). Without the fonts, the old fonts are used. Without the `lang` folder, translations embedded in the DLL still work.
-4. Restart the server and game. **The protocol version is 13.** Updating only one side blocks enhancement with a message asking you to update both; saved enhancement records are not deleted. All 1.4.1 records (including enhancement levels, star evolution, and Transcendence carried over from 1.3.0) and F12 settings are retained. 1.4.3 still uses protocol version 13. Its fixes are server-side only, but please update both sides to keep version displays consistent.
+2. Extract `GearEnhance-2.0.0.zip` into your SPT **5.0** folder, replacing both `BepInEx/plugins/GearEnhance/` and `SPT_Runtime/user/mods/GearEnhance/`.
+3. **Update both the client and server to 2.0.0**, including `BepInEx/plugins/GearEnhance/fonts/` (Noto Sans KR, Rajdhani, and font licenses) and `lang/` (Russian, Chinese, and a blank translation template). Without the fonts, the old fonts are used. Without the `lang` folder, translations embedded in the DLL still work.
+4. Restart the server and game. **The protocol version is 13.** Updating only one side blocks enhancement with a message asking you to update both; saved enhancement records are not deleted. All 1.4.1 records (including enhancement levels, star evolution, and Transcendence carried over from 1.3.0) and F12 settings are retained. 2.0.0 still uses protocol version 13.
 
 Downgrading to 1.2.0 or earlier disables Transcendence records and increased maximum durability handling. Keep client and server versions matched when downgrading, and retain your backups.
 
@@ -392,21 +394,20 @@ When SPT mails items, it clones attachments and **assigns entirely new item IDs*
 - If an insurance trader takes some attachments, only the remaining parts return; records follow the returned body.
 - **Equipment lost in 1.0.0 and not yet returned (1.2.0):** 1.0.0 erased records for equipment absent from the stash whenever the enhancement window opened, including pending insurance items. If records are missing when return mail is sent, 1.2.0 reconstructs that item's last levels and star status from the **latest 100 enhancement results** (stored separately in the profile), then moves them to its new ID. Only results for that ID are used, avoiding transfer to unrelated equipment; destroyed items and attributes downgraded to level 0 are not restored. If more than 100 subsequent attempts have pushed older results out, those attributes may be missing.
 - Already-returned equipment (returned in 1.0.0 or while the server was still on 1.0.0) cannot be restored, since the old→new ID mapping no longer exists.
-- Migrating records on return logs `반환 우편 장비 N개의 강화 기록을 새 아이템으로 이었습니다` (Linked enhancement records for N returned items to their new item IDs). Keep both client and server on 1.4.3.
+- Migrating records on return logs `반환 우편 장비 N개의 강화 기록을 새 아이템으로 이었습니다` (Linked enhancement records for N returned items to their new item IDs). Keep both client and server on 2.0.0.
 - Other ID changes, such as selling, disassembly, or recombination, remain unsupported. Switching profiles clears the cache. Fika and multi-user environments are outside the supported scope.
 
 ## Building and checks
 
-Requirements: **.NET SDK 10 and an actual SPT 4.1.6 installation**. For Visual Studio, use a version supporting .NET 10.
+Requirements: **.NET SDK 10**. Game references come from the SPT NuGet packages, so building does not need a game installation. For Visual Studio, use a version supporting .NET 10.
 
 ### Release build in Visual Studio
 
 1. Open **`GearEnhance.sln`** in the repository root. Opening only `tests/GearEnhance.Tests.csproj` excludes the full packaging project.
-2. If your game path differs from the default `E:\SPT 4.1`, copy `LocalSettings.props.example` to `LocalSettings.props` and set `SptRoot` to your actual path. The personal path file is excluded from Git.
-3. Select **Release** in the top configuration selector, then choose **Build → Build Solution**.
-4. On success, **`Build/GearEnhance-1.4.3.zip`** is created. It packages client/server DLLs, fonts and font licenses from `fonts`, translation files from `lang`, README, and LICENSE in the installation folder structure.
+2. Select **Release** in the top configuration selector, then choose **Build → Build Solution**.
+3. On success, **`Build/GearEnhance-2.0.0.zip`** is created. It packages client/server DLLs, fonts and font licenses from `fonts`, translation files from `lang`, README, and LICENSE in the installation folder structure.
 
-`GearEnhance.Package` (the project that packages both DLLs into an installation ZIP) compresses them through MSBuild after building. No Python or separate archive tool is required. Even a Release build with no file changes recreates the ZIP; Debug builds do not. Reference-only environments block installation ZIP creation. **This process does not copy to the game folder or start the server/game.** For installation, match both client and server to 1.4.0 and include `fonts`. Protocol version is 12; mismatches are rejected with an instruction to update both sides. Rejection does not delete saved enhancement records.
+`GearEnhance.Package` (the project that packages both DLLs into an installation ZIP) compresses them through MSBuild after building. No Python or separate archive tool is required. Even a Release build with no file changes recreates the ZIP; Debug builds do not. **This process does not copy to the game folder or start the server/game.** For installation, match both client and server to 2.0.0 and include `fonts`. Protocol version is 13; mismatches are rejected with an instruction to update both sides. Rejection does not delete saved enhancement records.
 
 The same solution can be used from the command line.
 
@@ -419,10 +420,10 @@ dotnet build GearEnhance.sln -c Release
 With Python 3.12+, the existing script can run both check suites as well. No external Python packages are required. A normal Visual Studio build compiles the check projects but does not run them automatically.
 
 ```powershell
-python tools/build.py --spt-root "E:\SPT 4.1"
+python tools/build.py --spt-root "<SPT folder>"
 ```
 
-After all checks pass, the same MSBuild compression target used by Visual Studio creates `Build/GearEnhance-1.4.3.zip`.
+After all checks pass, the same MSBuild compression target used by Visual Studio creates `Build/GearEnhance-2.0.0.zip`.
 
 In the cloud's compile-only reference environment:
 
@@ -432,14 +433,16 @@ GEAR_GAME_ASSEMBLY=/workspace/Cluade_For_spt/references/Assembly-CSharp.dll \
   python3 tools/build.py --spt-root /workspace/.gear-reference --validate-only
 ```
 
-To compile only the solution, use `dotnet build GearEnhance.sln -c Release -p:SptRoot=/workspace/.gear-reference -p:GearCreatePackage=false`. This skips ZIP creation and is not a distribution build.
+To compile only the solution, use `dotnet build GearEnhance.sln -c Release -p:GearCreatePackage=false`. This skips ZIP creation and is not a distribution build.
 
 Standalone checks:
 
 ```text
 dotnet test tests/GearEnhance.Tests.csproj -c Release
-dotnet test client-tests/GearEnhance.ClientTests.csproj -c Release -p:SptRoot="E:\SPT 4.1"
+dotnet test client-tests/GearEnhance.ClientTests.csproj -c Release
 ```
+
+Client checks find BepInEx's Harmony DLL through the `SPT_ROOT` environment variable set to your game folder.
 
 Setting `GEAR_GAME_ASSEMBLY` to the full path of the actual `Assembly-CSharp.dll` also runs seven game API/calculation-path comparisons. Without the path, only those seven are skipped. Client checks require BepInEx's actual Harmony DLL. All restores use pinned lockfiles.
 

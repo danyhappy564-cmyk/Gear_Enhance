@@ -6,3 +6,4 @@ LocalSettings.props
 *.user
 .vs/
 __pycache__/
+release/

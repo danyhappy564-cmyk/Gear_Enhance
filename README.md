@@ -5,15 +5,17 @@
 
 ## 변경 이력
 
-전체 변경 이력 47개는 [`changelog/`](changelog/) 폴더에 10개씩 나눠 있습니다 (번호가 클수록 최신, 최신 파일: [`CHANGELOG-005.md`](changelog/CHANGELOG-005.md)). 릴리즈별 요약은 [Releases](../../releases).
+전체 변경 이력 48개는 [`changelog/`](changelog/) 폴더에 10개씩 나눠 있습니다 (번호가 클수록 최신, 최신 파일: [`CHANGELOG-005.md`](changelog/CHANGELOG-005.md)). 릴리즈별 요약은 [Releases](../../releases).
 
-# 장비 강화 — Gear Enhance 1.4.3
+# 장비 강화 — Gear Enhance 2.0.0
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-후원하기-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
 모드가 마음에 드셨다면 후원으로 응원해 주세요: https://buymeacoffee.com/real_feels
 
-SPT **4.1.6**용 클라이언트·서버 모드입니다. 창고의 무기·방어구를 우클릭하여 **장비 강화** 창을 열고, 강화할 항목·효과·성공률·비용·실패 결과를 확인한 뒤 시도합니다. 방탄판·내피는 방어구와 함께 강화되므로 별도 메뉴가 없습니다.
+SPT **5.0**용 클라이언트·서버 모드입니다. 창고의 무기·방어구를 우클릭하여 **장비 강화** 창을 열고, 강화할 항목·효과·성공률·비용·실패 결과를 확인한 뒤 시도합니다. 방탄판·내피는 방어구와 함께 강화되므로 별도 메뉴가 없습니다.
+
+**2.0.0**: SPT 5.0에서 동작하도록 옮겼습니다. 기능·설정·통신 버전(13)은 1.4.3과 같습니다.
 
 **1.4.3**: EquipmentIsEternal 호환 — 죽은 뒤 그 모드가 되돌려 주는 장비는 강화가 그대로 남고 강화 보험 사본이 오지 않습니다(서버만 바뀜).
 
@@ -34,12 +36,12 @@ SPT **4.1.6**용 클라이언트·서버 모드입니다. 창고의 무기·방�
 
 설계 자료: [상세 설계](docs/DESIGN-1.4.0.md) · [한 장 요약](docs/DESIGN-1.4.0-SUMMARY.md). 설계·변경 이력에는 조정 전 수치가 남아 있으므로 현재 기본값은 아래 설명을 따릅니다.
 
-## 설치 / 1.4.2에서 업데이트
+## 설치
 
 1. 서버와 게임을 종료하고 프로필을 백업합니다.
-2. `GearEnhance-1.4.3.zip`을 SPT **4.1.6** 폴더에 풀어 `BepInEx/plugins/GearEnhance/`와 `SPT_Runtime/user/mods/GearEnhance/`를 함께 교체합니다.
-3. **클라이언트·서버를 모두 1.4.3으로 교체**하고, `BepInEx/plugins/GearEnhance/fonts/`(Noto Sans KR · Rajdhani 및 글꼴 라이선스)와 `lang/`(러시아어·중국어·빈 번역 틀) 폴더도 함께 설치합니다. 글꼴이 없으면 예전 글꼴로 보이고, `lang` 폴더가 없어도 DLL 안의 번역으로 동작합니다.
-4. 서버와 게임을 다시 시작합니다. **통신 버전은 13**입니다. 한쪽만 바꾸면 강화 창에서 "둘 다 업데이트" 안내로 진행을 막으며, 저장된 강화 기록은 지우지 않습니다. 1.4.1의 모든 기록(1.3.0에서 올라온 강화 단계·스타 진화·초월 포함)과 F12 설정은 그대로 이어집니다. 1.4.3도 통신 버전 13 그대로입니다. 1.4.3의 수정은 서버에만 있지만 버전 표시를 맞추려면 둘 다 바꿔 주세요.
+2. `GearEnhance-2.0.0.zip`을 SPT **5.0** 폴더에 풀어 `BepInEx/plugins/GearEnhance/`와 `SPT_Runtime/user/mods/GearEnhance/`를 함께 교체합니다.
+3. **클라이언트·서버를 모두 2.0.0으로 교체**하고, `BepInEx/plugins/GearEnhance/fonts/`(Noto Sans KR · Rajdhani 및 글꼴 라이선스)와 `lang/`(러시아어·중국어·빈 번역 틀) 폴더도 함께 설치합니다. 글꼴이 없으면 예전 글꼴로 보이고, `lang` 폴더가 없어도 DLL 안의 번역으로 동작합니다.
+4. 서버와 게임을 다시 시작합니다. **통신 버전은 13**입니다. 한쪽만 바꾸면 강화 창에서 "둘 다 업데이트" 안내로 진행을 막으며, 저장된 강화 기록은 지우지 않습니다. 1.4.1의 모든 기록(1.3.0에서 올라온 강화 단계·스타 진화·초월 포함)과 F12 설정은 그대로 이어집니다. 2.0.0도 통신 버전 13 그대로입니다.
 
 1.2.0 이하로 되돌리면 초월 기록과 늘어난 최대 내구도 처리는 쓰이지 않습니다. 되돌릴 때도 클라이언트·서버 버전을 같이 맞추고 백업을 보관해 주세요.
 
@@ -382,21 +384,20 @@ SPT는 우편으로 아이템을 보낼 때 첨부물을 복제하면서 **아�
 - 보험 상인이 일부 부착물을 가져간 경우 남은 부분만 돌아오고, 기록은 돌아온 본체 기준으로 이어집니다.
 - **1.0.0에서 잃고 아직 돌려받지 않은 장비 (1.2.0):** 1.0.0은 강화 창을 열 때마다 "창고에 없는 장비"의 기록을 지워서, 보험 대기 중인 장비도 이때 지워졌습니다. 1.2.0은 반환 우편이 올 때 그 장비의 기록이 없으면 **최근 강화 결과 100건**(프로필에 따로 남아 있음)에서 그 장비 ID의 마지막 단계·스타를 다시 만들어 새 ID로 옮깁니다. 같은 ID의 결과만 쓰므로 다른 장비로 잘못 옮겨지지 않고, 파괴된 장비나 0단계까지 떨어진 항목은 되살리지 않습니다. 강화를 100회 넘게 더 해서 오래된 결과가 밀려난 항목은 그만큼 빠질 수 있습니다.
 - 이미 돌려받은 뒤라면(1.0.0에서 반환됐거나, 서버가 1.0.0인 채로 반환됐으면) 옛 ID와 새 ID의 짝이 남지 않아 되살릴 수 없습니다.
-- 반환 때 기록을 옮기면 `반환 우편 장비 N개의 강화 기록을 새 아이템으로 이었습니다`가 남습니다. 설치 버전은 클라이언트·서버 모두 1.4.3으로 맞춰 주세요.
+- 반환 때 기록을 옮기면 `반환 우편 장비 N개의 강화 기록을 새 아이템으로 이었습니다`가 남습니다. 설치 버전은 클라이언트·서버 모두 2.0.0으로 맞춰 주세요.
 - 판매·분해·재조합처럼 다른 방식으로 ID가 바뀌면 이전처럼 이어지지 않습니다. 프로필 전환 시 캐시를 비웁니다. Fika·다중 사용자 환경은 지원 범위가 아닙니다.
 
 ## 빌드와 검사
 
-필요한 도구는 **.NET SDK 10, 실제 SPT 4.1.6 설치본**입니다. Visual Studio에서는 .NET 10을 지원하는 버전을 사용합니다.
+필요한 도구는 **.NET SDK 10**입니다. 게임 참조는 SPT NuGet 패키지에서 받으므로 빌드에 게임 설치본은 필요 없습니다. Visual Studio에서는 .NET 10을 지원하는 버전을 사용합니다.
 
 ### Visual Studio에서 Release 빌드
 
 1. 저장소 루트의 **`GearEnhance.sln`**을 엽니다. `tests/GearEnhance.Tests.csproj`만 열면 전체 패키징 프로젝트가 포함되지 않습니다.
-2. 게임 경로가 기본값 `E:\SPT 4.1`과 다르면 `LocalSettings.props.example`을 `LocalSettings.props`로 복사하고 `SptRoot`를 실제 경로로 바꿉니다. 개인 경로 파일은 Git에서 제외합니다.
-3. 위쪽 구성을 **Release**로 선택하고 **빌드 → 솔루션 빌드**를 누릅니다.
-4. 성공하면 **`Build/GearEnhance-1.4.3.zip`**이 생성됩니다. 클라이언트·서버 DLL, `fonts`의 글꼴·글꼴 라이선스, `lang`의 번역 파일, README·LICENSE를 설치 경로 구조로 묶습니다.
+2. 위쪽 구성을 **Release**로 선택하고 **빌드 → 솔루션 빌드**를 누릅니다.
+3. 성공하면 **`Build/GearEnhance-2.0.0.zip`**이 생성됩니다. 클라이언트·서버 DLL, `fonts`의 글꼴·글꼴 라이선스, `lang`의 번역 파일, README·LICENSE를 설치 경로 구조로 묶습니다.
 
-`GearEnhance.Package`(두 DLL을 설치용 ZIP으로 묶는 프로젝트)가 빌드 완료 후 MSBuild로 압축합니다. Python이나 별도의 압축 프로그램은 필요하지 않습니다. 파일 변경이 없는 Release 빌드에서도 ZIP을 다시 생성하며, Debug 빌드에서는 생성하지 않습니다. 참조 전용 환경은 설치용 ZIP 생성을 차단합니다. **이 과정은 게임 폴더에 복사하거나 서버·게임을 실행하지 않습니다.** 설치할 때는 클라이언트·서버를 모두 1.4.0으로 맞추고 `fonts`도 함께 넣어야 합니다. 통신 버전은 12이며, 맞지 않으면 "둘 다 업데이트" 안내로 거절합니다. 거절돼도 저장된 강화 기록은 지우지 않습니다.
+`GearEnhance.Package`(두 DLL을 설치용 ZIP으로 묶는 프로젝트)가 빌드 완료 후 MSBuild로 압축합니다. Python이나 별도의 압축 프로그램은 필요하지 않습니다. 파일 변경이 없는 Release 빌드에서도 ZIP을 다시 생성하며, Debug 빌드에서는 생성하지 않습니다. **이 과정은 게임 폴더에 복사하거나 서버·게임을 실행하지 않습니다.** 설치할 때는 클라이언트·서버를 모두 2.0.0으로 맞추고 `fonts`도 함께 넣어야 합니다. 통신 버전은 13이며, 맞지 않으면 "둘 다 업데이트" 안내로 거절합니다. 거절돼도 저장된 강화 기록은 지우지 않습니다.
 
 명령줄에서도 같은 솔루션을 사용할 수 있습니다.
 
@@ -409,10 +410,10 @@ dotnet build GearEnhance.sln -c Release
 Python 3.12+가 있으면 기존 스크립트로 두 검사 모음까지 실행할 수 있습니다. Python 외부 패키지는 필요하지 않습니다. Visual Studio의 일반 빌드는 검사 프로젝트를 컴파일하며 검사를 자동 실행하지는 않습니다.
 
 ```powershell
-python tools/build.py --spt-root "E:\SPT 4.1"
+python tools/build.py --spt-root "<SPT 폴더>"
 ```
 
-검사가 모두 통과한 뒤 Visual Studio와 같은 MSBuild 압축 대상으로 `Build/GearEnhance-1.4.3.zip`을 생성합니다.
+검사가 모두 통과한 뒤 Visual Studio와 같은 MSBuild 압축 대상으로 `Build/GearEnhance-2.0.0.zip`을 생성합니다.
 
 클라우드의 컴파일 전용 참조 환경에서는:
 
@@ -422,14 +423,16 @@ GEAR_GAME_ASSEMBLY=/workspace/Cluade_For_spt/references/Assembly-CSharp.dll \
   python3 tools/build.py --spt-root /workspace/.gear-reference --validate-only
 ```
 
-솔루션만 컴파일할 때는 `dotnet build GearEnhance.sln -c Release -p:SptRoot=/workspace/.gear-reference -p:GearCreatePackage=false`를 사용합니다. 이 옵션은 ZIP 생성을 생략하며 배포 빌드가 아닙니다.
+솔루션만 컴파일할 때는 `dotnet build GearEnhance.sln -c Release -p:GearCreatePackage=false`를 사용합니다. 이 옵션은 ZIP 생성을 생략하며 배포 빌드가 아닙니다.
 
 단독 검사:
 
 ```text
 dotnet test tests/GearEnhance.Tests.csproj -c Release
-dotnet test client-tests/GearEnhance.ClientTests.csproj -c Release -p:SptRoot="E:\SPT 4.1"
+dotnet test client-tests/GearEnhance.ClientTests.csproj -c Release
 ```
+
+클라이언트 검사는 환경 변수 `SPT_ROOT`에 게임 폴더를 넣어 BepInEx의 Harmony DLL을 찾습니다.
 
 `GEAR_GAME_ASSEMBLY`를 실제 `Assembly-CSharp.dll` 전체 경로로 지정하면 게임 API·계산 경로 대조 7개도 실행합니다. 경로가 없으면 이 7개만 생략하며, 클라이언트 검사에는 BepInEx의 실제 Harmony DLL이 필요합니다. 모든 복원은 고정한 lockfile을 사용합니다.
 

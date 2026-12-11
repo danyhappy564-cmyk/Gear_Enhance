@@ -9,12 +9,7 @@
 
   <Target Name="CreateGearPackage" AfterTargets="Build"
           Condition="'$(Configuration)' == 'Release' and '$(DesignTimeBuild)' != 'true' and '$(GearCreatePackage)' != 'false'"
-          DependsOnTargets="RequireGearGameInstall;ResolveGearPackageInputs;StageGearPackage;ArchiveGearPackage" />
-
-  <Target Name="RequireGearGameInstall">
-    <Error Condition="!Exists('$(SptRoot)/EscapeFromTarkov.exe')"
-           Text="설치용 ZIP은 실제 SPT 4.1.6 설치본으로 빌드해야 합니다. LocalSettings.props의 SptRoot를 확인하세요. 참조 전용 검사는 -p:GearCreatePackage=false를 사용하세요." />
-  </Target>
+          DependsOnTargets="ResolveGearPackageInputs;StageGearPackage;ArchiveGearPackage" />
 
   <Target Name="ResolveGearPackageInputs">
     <MSBuild Projects="$(GearRepositoryRoot)/src/Client/GearEnhance.Client.csproj"
