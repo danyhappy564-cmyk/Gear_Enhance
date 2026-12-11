@@ -213,7 +213,7 @@ internal static class GameBridge
     {
         var caption = Loc.L("장비 강화", "Enhance gear");
         var interaction = new EFT.UI.DynamicContextInteraction("rf.gear.enhance", caption, action, null, null, null);
-        var dictionary = (Get(interactions, "_dynamicInteractions") as Il2CppSystem.Collections.Generic.Dictionary<string, EFT.UI.DynamicContextInteraction>)
+        var dictionary = Spt50.Il2.As<Il2CppSystem.Collections.Generic.Dictionary<string, EFT.UI.DynamicContextInteraction>>(Get(interactions, "_dynamicInteractions"))
             ?? throw new MissingFieldException("ContextInteractions._dynamicInteractions");
         dictionary[caption] = interaction;
     }

@@ -1,3 +1,4 @@
+#pragma warning disable P5017 // 이 파일이 게임에 넘기는 배열(SetPixels32·SetData·글꼴 이름)은 게임이 읽기만 한다
 using System;
 using System.Collections.Generic;
 using System.Reflection.Emit;
@@ -34,14 +35,14 @@ internal static class MythicFrame
 
     internal static void Hide(object view)
     {
-        if (!(view is Component component) || component == null) return;
+        if (!Spt50.Il2.Is<Component>(view, out var component) || component == null) return;
         component.transform.Find(FrameName)?.gameObject.SetActive(false);
         shown.RemoveAll(entry => Spt50.Il2.Same(entry.View, component));
     }
 
     internal static void Show(object view)
     {
-        if (!(view is Component component) || component == null) return;
+        if (!Spt50.Il2.Is<Component>(view, out var component) || component == null) return;
         var frame = component.transform.Find(FrameName) ?? Create(component.transform);
         frame.gameObject.SetActive(true);
         frame.SetAsLastSibling();

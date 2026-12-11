@@ -1,3 +1,4 @@
+#pragma warning disable P5017 // 이 파일이 게임에 넘기는 배열(SetPixels32·SetData·글꼴 이름)은 게임이 읽기만 한다
 using System;
 using UnityEngine;
 
@@ -45,12 +46,12 @@ internal static class InsuranceBadge
 
     internal static void Hide(object view)
     {
-        if (view is Component component && component != null) component.transform.Find(BadgeName)?.gameObject.SetActive(false);
+        if (Spt50.Il2.Is<Component>(view, out var component) && component != null) component.transform.Find(BadgeName)?.gameObject.SetActive(false);
     }
 
     internal static void Show(object view, InsuranceTier tier)
     {
-        if (!(view is Component component) || component == null) return;
+        if (!Spt50.Il2.Is<Component>(view, out var component) || component == null) return;
         var shape = InsuranceMarks.Shape;
         if (!InsuranceMarks.Marked(tier) || shape == InsuranceMark.NameTag) { Hide(view); return; }
         var badge = GameBridge.Rt(component.transform.Find(BadgeName) ?? Create(view, component.transform));
@@ -117,10 +118,10 @@ internal static class InsuranceBadge
     // letter sits there too and is skipped, or every refresh would push it further left (Codex review).
     private static float? CountLeft(Component cell, Transform badge)
     {
-        if (!(GameBridge.Get(cell, "Caption") is Component caption) || caption == null) return null;
+        if (!Spt50.Il2.Is<Component>(GameBridge.Get(cell, "Caption"), out var caption) || caption == null) return null;
         var rect = GameBridge.Rt(cell.transform).rect;
         float? left = null;
-        foreach (var label in cell.GetComponentsInChildren(caption.GetType(), false))
+        foreach (var label in cell.GetComponentsInChildren(caption.GetIl2CppType(), false))
         {
             if (label == null || Spt50.Il2.Same(label, caption) || label.gameObject.name == StashLine.LineName || label.transform.IsChildOf(badge)) continue;
             if (!(StashLine.Bounds(label, cell.transform) is Rect box) || box.center.x < rect.center.x || box.center.y > rect.center.y) continue;

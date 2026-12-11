@@ -167,7 +167,7 @@ internal static class ItemMarkers
         if (string.IsNullOrEmpty(itemId)) return;
         foreach (var view in views.ToArray())
         {
-            if (view is UnityEngine.Object instance && instance == null) { views.Remove(view); continue; }
+            if (Spt50.Il2.Is<UnityEngine.Object>(view, out var instance) && instance == null) { views.Remove(view); continue; }
             // Plates inside the enhanced armor show its badge, so they redraw with it.
             var item = GameBridge.Get(view, "Item");
             if (GameBridge.Get(item, "Id")?.ToString() == itemId || InsertedIn(item, itemId))
@@ -179,7 +179,7 @@ internal static class ItemMarkers
     {
         foreach (var view in views.ToArray())
         {
-            if (view is UnityEngine.Object instance && instance == null) { views.Remove(view); continue; }
+            if (Spt50.Il2.Is<UnityEngine.Object>(view, out var instance) && instance == null) { views.Remove(view); continue; }
             var item = GameBridge.Get(view, "Item");
             var id = GameBridge.Get(item, "Id")?.ToString();
             if (id != null && StatPatches.Registry.TotalLevel(StatPatches.BadgeOwner(item, id)) > 0) update?.Invoke(view, null);

@@ -31,15 +31,15 @@ internal static class StashLine
 
     internal static void Hide(object view)
     {
-        if (!(view is Component component) || component == null) return;
+        if (!Spt50.Il2.Is<Component>(view, out var component) || component == null) return;
         pending.RemoveAll(entry => Spt50.Il2.Same(entry.Cell, component));
-        var caption = GameBridge.Get(view, "Caption") as Component;
+        var caption = Spt50.Il2.As<Component>(GameBridge.Get(view, "Caption"));
         caption?.transform.parent?.Find(LineName)?.gameObject.SetActive(false);
     }
 
     internal static void Show(object view, string text)
     {
-        if (!(view is Component component) || component == null || !(GameBridge.Get(view, "Caption") is Component caption) || caption == null) return;
+        if (!Spt50.Il2.Is<Component>(view, out var component) || component == null || !Spt50.Il2.Is<Component>(GameBridge.Get(view, "Caption"), out var caption) || caption == null) return;
         var parent = caption.transform.parent;
         var line = parent.Find(LineName);
         if (line == null)
@@ -55,7 +55,7 @@ internal static class StashLine
         target.anchorMin = source.anchorMin; target.anchorMax = source.anchorMax; target.pivot = source.pivot;
         target.sizeDelta = source.sizeDelta;
         var size = GameBridge.Get(caption, "fontSize") is float points && points > 0 ? points : 12f;
-        var label = line.GetComponent(caption.GetType());
+        var label = line.GetComponent(caption.GetIl2CppType());
         GameBridge.Set(label, "richText", true);
         GameBridge.Set(label, "fontSize", size * Scale);
         GameBridge.Set(label, "text", text);
@@ -95,7 +95,7 @@ internal static class StashLine
     {
         var mine = Bounds(label, cell);
         if (mine == null) return;
-        var others = cell.GetComponentsInChildren(caption.GetType(), false);
+        var others = cell.GetComponentsInChildren(caption.GetIl2CppType(), false);
         for (var step = 0; step < 3; step++)
         {
             var lowest = float.PositiveInfinity;
@@ -115,8 +115,9 @@ internal static class StashLine
     internal static Rect? Bounds(Component label, Transform cell)
     {
         if (!label.gameObject.activeInHierarchy || !(GameBridge.Get(label, "text") is string text) || text.Trim().Length == 0) return null;
-        forceMesh ??= label.GetType().GetMethod("ForceMeshUpdate", new[] { typeof(bool), typeof(bool) });
-        forceMesh?.Invoke(label, new object[] { false, false });
+        var real = GameBridge.Real(label);
+        forceMesh ??= real.GetType().GetMethod("ForceMeshUpdate", new[] { typeof(bool), typeof(bool) });
+        forceMesh?.Invoke(real, new object[] { false, false });
         if (!(GameBridge.Get(label, "textBounds") is Bounds bounds) || bounds.size.x < 0.5f || bounds.size.y < 0.5f) return null;
         var a = cell.InverseTransformPoint(label.transform.TransformPoint(bounds.min));
         var b = cell.InverseTransformPoint(label.transform.TransformPoint(bounds.max));

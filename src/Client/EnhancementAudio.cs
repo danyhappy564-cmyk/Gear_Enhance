@@ -1,3 +1,4 @@
+#pragma warning disable P5017 // 이 파일이 게임에 넘기는 배열(SetPixels32·SetData·글꼴 이름)은 게임이 읽기만 한다
 using System;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -27,8 +28,11 @@ internal sealed class EnhancementAudio : IDisposable
         // invalidates procedural clips created before its sound initialization.
         for (var index = 0; index < waves.Length; index++)
             waves[index] = index == 0 ? charge : EmbeddedSounds.Load(index);
-        AudioSettings.OnAudioConfigurationChanged += ConfigurationChanged;
+        configurationChanged = (AudioSettings.AudioConfigurationChangeHandler)(Action<bool>)ConfigurationChanged;
+        AudioSettings.add_OnAudioConfigurationChanged(configurationChanged);
     }
+    // The game event keeps the converted delegate: only that same one can be removed again.
+    private AudioSettings.AudioConfigurationChangeHandler configurationChanged;
     private void ConfigurationChanged(bool deviceChanged) => audioReset = true;
 
     private AudioClip CreateClip(int index, float volume = 1, int offset = 0)
@@ -151,7 +155,7 @@ internal sealed class EnhancementAudio : IDisposable
     private void Report(FeedbackCue cue, string action)
     {
         if (!detailedLogging()) return;
-        log?.Invoke($"강화 효과음 {action}: {cue}, 음량={source.volume:0.##}, 활성={source.isActiveAndEnabled}, 재생중={source.isPlaying}, 가상음성={source.isVirtual}, 샘플={source.timeSamples}, 클립={clips[EmbeddedSounds.Index(cue)].loadState}, 리스너정지={AudioListener.pause}, 리스너음량={AudioListener.volume:0.##}, 믹서={source.outputAudioMixerGroup.name}");
+        log?.Invoke($"강화 효과음 {action}: {cue}, 음량={source.volume:0.##}, 활성={source.isActiveAndEnabled}, 재생중={source.isPlaying}, 샘플={source.timeSamples}, 클립={clips[EmbeddedSounds.Index(cue)].loadState}, 리스너정지={AudioListener.pause}, 리스너음량={AudioListener.volume:0.##}, 믹서={source.outputAudioMixerGroup.name}");
     }
     internal void Stop()
     {
@@ -174,7 +178,7 @@ internal sealed class EnhancementAudio : IDisposable
     }
     public void Dispose()
     {
-        AudioSettings.OnAudioConfigurationChanged -= ConfigurationChanged;
+        if (configurationChanged != null) AudioSettings.remove_OnAudioConfigurationChanged(configurationChanged);
         ReleaseAudio();
     }
 }

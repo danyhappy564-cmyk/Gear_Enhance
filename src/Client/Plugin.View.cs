@@ -1,3 +1,4 @@
+#pragma warning disable P5017 // 이 파일이 게임에 넘기는 배열(SetPixels32·SetData·글꼴 이름)은 게임이 읽기만 한다
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -585,7 +586,7 @@ public sealed partial class Plugin
         if (Event.current.type == EventType.Repaint)
             GUI.DrawTextureWithTexCoords(new Rect(area.x + 1, area.y + 1, 299, 98), previewGrid, new Rect(0, 0, 299 / 24f, 98 / 24f));
         var picture = new Rect(area.x + 20, area.y + 8, 260, 84);
-        var sprite = GameBridge.Get(itemIcon, "Sprite") as Sprite;
+        var sprite = Spt50.Il2.As<Sprite>(GameBridge.Get(itemIcon, "Sprite"));
         var shattering = popup == PopupKind.Result && resultCue == FeedbackCue.Destroy;
         if (!shattering && sprite != null && sprite.texture != null) DrawSprite(sprite, picture, 1);
         if (!shattering && (sprite == null || sprite.texture == null))

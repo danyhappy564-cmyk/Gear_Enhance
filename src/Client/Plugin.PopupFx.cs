@@ -1,3 +1,4 @@
+#pragma warning disable P5017 // 이 파일이 게임에 넘기는 배열(SetPixels32·SetData·글꼴 이름)은 게임이 읽기만 한다
 using System;
 using UnityEngine;
 

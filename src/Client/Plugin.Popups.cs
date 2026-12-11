@@ -98,7 +98,7 @@ public sealed partial class Plugin
         {
             look = Describe(receipt, attempt);
             resultCue = receipt.Success ? FeedbackCue.Success : receipt.FailureMode == FailureMode.Destroy ? FeedbackCue.Destroy : FeedbackCue.Failure;
-            resultSprite = GameBridge.Get(itemIcon, "Sprite") as Sprite;
+            resultSprite = Spt50.Il2.As<Sprite>(GameBridge.Get(itemIcon, "Sprite"));
         }
         catch (Exception ex) { Logger.LogWarning("강화 결과 연출 생략: " + ex.GetBaseException().Message); look ??= new Look { Title = ResultText.Title(receipt, false) }; }
         popup = PopupKind.Result; popupStarted = Clock;
