@@ -32,7 +32,7 @@ internal static class StashLine
     internal static void Hide(object view)
     {
         if (!(view is Component component) || component == null) return;
-        pending.RemoveAll(entry => ReferenceEquals(entry.Cell, component));
+        pending.RemoveAll(entry => Spt50.Il2.Same(entry.Cell, component));
         var caption = GameBridge.Get(view, "Caption") as Component;
         caption?.transform.parent?.Find(LineName)?.gameObject.SetActive(false);
     }
@@ -50,8 +50,8 @@ internal static class StashLine
             // Children of the caption (if any) are not ours to keep.
             for (var index = line.childCount - 1; index >= 0; index--) UnityEngine.Object.Destroy(line.GetChild(index).gameObject);
         }
-        var source = (RectTransform)caption.transform;
-        var target = (RectTransform)line;
+        var source = GameBridge.Rt(caption.transform);
+        var target = GameBridge.Rt(line);
         target.anchorMin = source.anchorMin; target.anchorMax = source.anchorMax; target.pivot = source.pivot;
         target.sizeDelta = source.sizeDelta;
         var size = GameBridge.Get(caption, "fontSize") is float points && points > 0 ? points : 12f;
@@ -63,7 +63,7 @@ internal static class StashLine
         line.gameObject.SetActive(true);
         line.SetAsLastSibling();
         Place(component.transform, caption, label, target, size);
-        pending.RemoveAll(entry => ReferenceEquals(entry.Cell, component));
+        pending.RemoveAll(entry => Spt50.Il2.Same(entry.Cell, component));
         // Bounded: drop the oldest when a huge stash opens at once.
         if (pending.Count >= 512) pending.RemoveAt(0);
         pending.Add(new Pending { Cell = component, Caption = caption, Label = label, Target = target, Size = size, Since = Time.unscaledTime });
@@ -86,7 +86,7 @@ internal static class StashLine
     // Under the name, then down past any text it covers.
     private static void Place(Transform cell, Component caption, Component label, RectTransform target, float size)
     {
-        target.anchoredPosition = ((RectTransform)caption.transform).anchoredPosition - new Vector2(0, size + 1);
+        target.anchoredPosition = GameBridge.Rt(caption.transform).anchoredPosition - new Vector2(0, size + 1);
         Clear(cell, caption, label, target);
     }
 
@@ -101,7 +101,7 @@ internal static class StashLine
             var lowest = float.PositiveInfinity;
             foreach (var other in others)
             {
-                if (other == null || ReferenceEquals(other, label) || ReferenceEquals(other, caption) || !(Bounds(other, cell) is Rect box)) continue;
+                if (other == null || Spt50.Il2.Same(other, label) || Spt50.Il2.Same(other, caption) || !(Bounds(other, cell) is Rect box)) continue;
                 if (box.Overlaps(mine.Value)) lowest = Math.Min(lowest, box.yMin);
             }
             if (float.IsPositiveInfinity(lowest)) return;

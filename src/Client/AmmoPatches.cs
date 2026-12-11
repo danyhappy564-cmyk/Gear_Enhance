@@ -165,36 +165,36 @@ internal static class AmmoPatches
     }
 
     private sealed class WeaponInfo { internal int Version = -1, Level; }
-    private static readonly ConditionalWeakTable<object, WeaponInfo> weapons = new ConditionalWeakTable<object, WeaponInfo>();
-    private static readonly ConditionalWeakTable<object, WeaponInfo>.CreateValueCallback newWeapon = _ => new WeaponInfo();
+    private static readonly NativeTable<WeaponInfo> weapons = new NativeTable<WeaponInfo>();
+    private static readonly Func<object, WeaponInfo> newWeapon = _ => new WeaponInfo();
     private sealed class AmmoInfo
     {
         internal int Version = -1, Count;
         internal object Weapon;
         internal readonly object[] Items = new object[8], Addresses = new object[8];
     }
-    private static readonly ConditionalWeakTable<object, AmmoInfo> rounds = new ConditionalWeakTable<object, AmmoInfo>();
-    private static readonly ConditionalWeakTable<object, AmmoInfo>.CreateValueCallback newAmmo = _ => new AmmoInfo();
+    private static readonly NativeTable<AmmoInfo> rounds = new NativeTable<AmmoInfo>();
+    private static readonly Func<object, AmmoInfo> newAmmo = _ => new AmmoInfo();
     private static void WeaponCreated(object __instance) => weapons.GetValue(__instance, newWeapon);
 
     private static object Weapon(object ammo)
     {
         var info = rounds.GetValue(ammo, newAmmo);
         var valid = info.Version == Registry.Version;
-        for (var i = 0; valid && i < info.Count; i++) valid = ReferenceEquals(address(info.Items[i]), info.Addresses[i]);
+        for (var i = 0; valid && i < info.Count; i++) valid = Spt50.Il2.Same(address(info.Items[i]), info.Addresses[i]);
         if (valid) return info.Weapon;
         Array.Clear(info.Items, 0, info.Count); Array.Clear(info.Addresses, 0, info.Count);
         info.Count = 0; info.Weapon = null;
         var current = ammo;
         for (var depth = 0; current != null && depth < 8; depth++)
         {
-            if (weaponType.IsInstanceOfType(current)) { info.Weapon = current; break; }
+            if (GameBridge.Is(current, weaponType)) { info.Weapon = current; break; }
             var at = address(current);
             info.Items[info.Count] = current; info.Addresses[info.Count++] = at;
             if (at == null) break;
             var holder = container(at);
-            current = slotType.IsInstanceOfType(holder) ? slotParent(holder)
-                : stackType.IsInstanceOfType(holder) ? stackParent(holder) : null;
+            current = GameBridge.Is(holder, slotType) ? slotParent(holder)
+                : GameBridge.Is(holder, stackType) ? stackParent(holder) : null;
         }
         info.Version = Registry.Version;
         return info.Weapon;
@@ -205,7 +205,7 @@ internal static class AmmoPatches
     {
         if (weapon == null || !MythicPatches.Main(out var profile, out var equipment) || equipment == null || profile != Registry.ProfileId) return 0;
         var heldBy = owner(weapon);
-        if (heldBy == null || !ReferenceEquals(ownerRoot(heldBy), equipment)) return 0;
+        if (heldBy == null || !Spt50.Il2.Same(ownerRoot(heldBy), equipment)) return 0;
         var info = weapons.GetValue(weapon, newWeapon);
         if (info.Version != Registry.Version)
         {
@@ -255,7 +255,7 @@ internal static class AmmoPatches
     private static void Report(string text) => Plugin.LogError(text);
     // Share of each bad value taken away: 20 % a mythic level, all of it at V (user 2026-10-26).
     private static float Share(object ammo) => !Active() || ammo == null ? 0
-        : (float)(MythicEffects.AmmoPenaltyCut(Stage(ReferenceEquals(ammo, shotAmmo) ? shotWeapon : Weapon(ammo))) / 100);
+        : (float)(MythicEffects.AmmoPenaltyCut(Stage(Spt50.Il2.Same(ammo, shotAmmo) ? shotWeapon : Weapon(ammo))) / 100);
     internal static int NeutralInt(int value, int kind, float share) => kind == 0 && value < 0 || kind == 1 && value > 0
         ? (int)Math.Round(value * (1 - share), MidpointRounding.AwayFromZero) : value;
     // Multipliers (burn, heat, AmmoFactor) are bad above 1; chances are bad above 0.
@@ -279,7 +279,7 @@ internal static class AmmoPatches
         try
         {
             if (!Active() || !HasLoadedAmmo(weapon)) return value;
-            var share = (float)(MythicEffects.AmmoPenaltyCut(Stage(weaponType.IsInstanceOfType(weapon) ? weapon : Weapon(weapon))) / 100);
+            var share = (float)(MythicEffects.AmmoPenaltyCut(Stage(GameBridge.Is(weapon, weaponType) ? weapon : Weapon(weapon))) / 100);
             return share > 0 ? NeutralFloat(value, 7, share) : value;
         }
         catch (Exception ex) { Fail(ex); return value; }
@@ -287,7 +287,7 @@ internal static class AmmoPatches
     private static bool HasLoadedAmmo(object weapon)
     {
         if (weapon == null) return false;
-        var isWeapon = weaponType.IsInstanceOfType(weapon);
+        var isWeapon = GameBridge.Is(weapon, weaponType);
         var slots = (object[])(isWeapon ? chambers(weapon) : launcherChambers(weapon));
         if (slots != null)
             for (var i = 0; i < slots.Length; i++) if (slots[i] != null && slotItem(slots[i]) != null) return true;
@@ -297,8 +297,8 @@ internal static class AmmoPatches
     }
     // Template-only readers have no owner. They change only inside a verified shot and
     // only for that round's exact template; stash/inspection/debug readers stay original.
-    private static int TemplateInt(object source, int value, int kind) => ReferenceEquals(source, shotTemplate) ? ReadInt(shotAmmo, value, kind) : value;
-    private static float TemplateFloat(object source, float value, int kind) => ReferenceEquals(source, shotTemplate) ? ReadFloat(shotAmmo, value, kind) : value;
+    private static int TemplateInt(object source, int value, int kind) => Spt50.Il2.Same(source, shotTemplate) ? ReadInt(shotAmmo, value, kind) : value;
+    private static float TemplateFloat(object source, float value, int kind) => Spt50.Il2.Same(source, shotTemplate) ? ReadFloat(shotAmmo, value, kind) : value;
 
     private static IEnumerable<CodeInstruction> Reads(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
     {

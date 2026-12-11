@@ -67,7 +67,7 @@ internal static class StatPatches
                 best = Math.Max(best, Registry.Amount(id, path));
             if (!inherit) break;
             var parent = GameBridge.SlotParent(item);
-            if (ReferenceEquals(item, parent)) break;
+            if (Spt50.Il2.Same(item, parent)) break;
             item = parent;
         }
         return best;
@@ -80,7 +80,7 @@ internal static class StatPatches
         var owner = id;
         if (!GameBridge.Eligible(item) || GameBridge.IsWeapon(item)) return owner;
         var parent = GameBridge.SlotParent(item);
-        for (var depth = 0; parent != null && !ReferenceEquals(parent, item) && depth < 64; depth++)
+        for (var depth = 0; parent != null && !Spt50.Il2.Same(parent, item) && depth < 64; depth++)
         {
             var parentId = GameBridge.Get(parent, "Id")?.ToString();
             if (parentId == null) break;
@@ -104,14 +104,14 @@ internal static class StatPatches
             if (Registry.Find(id, EnhancePath.Mobility) != null && (depth == 0 || Registry.Registered(id, origin)) && PenaltyFree(item))
                 best = Math.Max(best, Registry.Amount(id, EnhancePath.Mobility));
             var parent = GameBridge.SlotParent(item);
-            if (ReferenceEquals(item, parent)) break;
+            if (Spt50.Il2.Same(item, parent)) break;
             item = parent;
         }
         return best;
     }
 
     // Read at most once a second per armor: one shotgun blast is many hits.
-    private static readonly Dictionary<object, (int At, bool Free)> penaltyFree = new Dictionary<object, (int, bool)>();
+    private static readonly Dictionary<object, (int At, bool Free)> penaltyFree = new Dictionary<object, (int, bool)>(NativeKey.Instance);
     internal static bool PenaltyFree(object armor)
     {
         var now = Environment.TickCount;

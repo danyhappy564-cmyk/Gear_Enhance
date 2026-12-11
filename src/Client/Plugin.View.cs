@@ -121,11 +121,11 @@ public sealed partial class Plugin
     {
         if (windowSkin != null) return;
         windowSkin = Instantiate(GUI.skin);
-        drawWindow = DrawWindow;
+        drawWindow = (GUI.WindowFunction)(Action<int>)DrawWindow;
         windowSkin.hideFlags = HideFlags.HideAndDontSave;
         // Mockup fonts (UiFonts): Noto Sans KR for text, Rajdhani for numbers. Without the files the
         // Windows fonts stay; Segoe UI Symbol covers ✦ ◆ ◈ there (dynamic font fallback).
-        var fontNote = UiFonts.Load(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Info.Location) ?? "", "fonts"));
+        var fontNote = UiFonts.Load(System.IO.Path.Combine(PluginDirectory ?? "", "fonts"));
         if (fontNote != null) Logger.LogWarning(fontNote);
         else LogDetailed("강화 창 글꼴: GE Sans(Noto Sans KR) · GE Num(Rajdhani) 불러옴");
         uiFont = UiFonts.Sans ?? Font.CreateDynamicFontFromOSFont(UiFonts.Cjk ? UiFonts.CjkFonts
@@ -434,7 +434,7 @@ public sealed partial class Plugin
             window.width = WindowWidth; window.height = WindowHeight;
             window.x = Mathf.Clamp(window.x, 0, Math.Max(0, Screen.width / scale - WindowWidth));
             window.y = Mathf.Clamp(window.y, 0, Math.Max(0, Screen.height / scale - WindowHeight));
-            window = GUI.Window(GetInstanceID(), window, drawWindow, "", frame);
+            window = GUI.Window(WindowId, window, drawWindow, "", frame);
         }
         finally
         {

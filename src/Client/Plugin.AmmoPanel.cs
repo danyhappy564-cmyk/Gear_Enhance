@@ -108,7 +108,7 @@ public sealed partial class Plugin
         if (GameBridge.Get(gun, "Chambers") is Array chambers)
             foreach (var slot in chambers)
                 if (GameBridge.Get(slot, "ContainedItem") is object chambered) return chambered;
-        var magazine = AccessTools.Method(gun.GetType(), "GetCurrentMagazine")?.Invoke(gun, null);
+        var magazine = AccessTools.Method(GameBridge.Real(gun).GetType(), "GetCurrentMagazine")?.Invoke(GameBridge.Real(gun), null);
         return GameBridge.Get(GameBridge.Get(magazine, "Cartridges"), "Last");
     }
 

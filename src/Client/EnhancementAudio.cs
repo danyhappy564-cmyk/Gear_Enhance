@@ -47,7 +47,7 @@ internal sealed class EnhancementAudio : IDisposable
     // is playing is stopped. Returns false when the game's UI mixer is not there yet.
     internal bool Warm()
     {
-        var group = GameFeedback.MixerGroup() as AudioMixerGroup;
+        var group = Spt50.Il2.As<AudioMixerGroup>(GameFeedback.MixerGroup());
         if (group == null) return false;
         if (audioReset)
         {
@@ -62,7 +62,7 @@ internal sealed class EnhancementAudio : IDisposable
     {
         // Wait until the actual game's UI mixer exists before allocating Unity
         // audio objects; rebuild them after any subsequent device reset.
-        var group = GameFeedback.MixerGroup() as AudioMixerGroup;
+        var group = Spt50.Il2.As<AudioMixerGroup>(GameFeedback.MixerGroup());
         if (group == null) throw new InvalidOperationException("게임 UI 믹서에 연결할 수 없습니다.");
         if (audioReset)
         {

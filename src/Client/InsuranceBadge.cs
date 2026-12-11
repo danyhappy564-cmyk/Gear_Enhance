@@ -53,8 +53,8 @@ internal static class InsuranceBadge
         if (!(view is Component component) || component == null) return;
         var shape = InsuranceMarks.Shape;
         if (!InsuranceMarks.Marked(tier) || shape == InsuranceMark.NameTag) { Hide(view); return; }
-        var badge = (RectTransform)(component.transform.Find(BadgeName) ?? Create(view, component.transform));
-        var fill = (RectTransform)badge.GetChild(0);
+        var badge = GameBridge.Rt(component.transform.Find(BadgeName) ?? Create(view, component.transform));
+        var fill = GameBridge.Rt(badge.GetChild(0));
         var letter = fill.GetChild(0);
         var root = badge.GetComponent(image);
         var inner = fill.GetComponent(image);
@@ -109,7 +109,7 @@ internal static class InsuranceBadge
             return;
         }
         // Without drawn count text (inactive view during Init, or none) it waits in the corner.
-        var rect = ((RectTransform)cell.transform).rect;
+        var rect = GameBridge.Rt(cell.transform).rect;
         badge.anchoredPosition = CountLeft(cell, badge) is float left ? new Vector2(left - rect.xMax - 3, gap) : new Vector2(-gap, gap);
     }
 
@@ -118,11 +118,11 @@ internal static class InsuranceBadge
     private static float? CountLeft(Component cell, Transform badge)
     {
         if (!(GameBridge.Get(cell, "Caption") is Component caption) || caption == null) return null;
-        var rect = ((RectTransform)cell.transform).rect;
+        var rect = GameBridge.Rt(cell.transform).rect;
         float? left = null;
         foreach (var label in cell.GetComponentsInChildren(caption.GetType(), false))
         {
-            if (label == null || ReferenceEquals(label, caption) || label.gameObject.name == StashLine.LineName || label.transform.IsChildOf(badge)) continue;
+            if (label == null || Spt50.Il2.Same(label, caption) || label.gameObject.name == StashLine.LineName || label.transform.IsChildOf(badge)) continue;
             if (!(StashLine.Bounds(label, cell.transform) is Rect box) || box.center.x < rect.center.x || box.center.y > rect.center.y) continue;
             left = left is float known ? Math.Min(known, box.xMin) : box.xMin;
         }
@@ -183,10 +183,10 @@ internal static class InsuranceBadge
 
     private static RectTransform Rect(string name, Transform parent)
     {
-        var child = new GameObject(name, typeof(RectTransform));
+        var child = new GameObject(name); child.AddComponent<RectTransform>();
         child.layer = parent.gameObject.layer;
         child.transform.SetParent(parent, false);
-        return (RectTransform)child.transform;
+        return GameBridge.Rt(child.transform);
     }
 
     // Never takes the cell's clicks or drags.

@@ -10,7 +10,7 @@ namespace GearEnhance;
 // Visual gold tint and badge only. Never create or modify the native repair buff.
 internal static class ItemMarkers
 {
-    private static readonly HashSet<object> views = new HashSet<object>();
+    private static readonly HashSet<object> views = new HashSet<object>(NativeKey.Instance);
     // Ids already shown once without a record. A new one (an insurance or flea return
     // taken from mail gets a new id) asks for one debounced state sync.
     private static readonly HashSet<string> unknown = new HashSet<string>();
@@ -188,7 +188,7 @@ internal static class ItemMarkers
     private static bool InsertedIn(object item, string itemId)
     {
         var parent = GameBridge.SlotParent(item);
-        for (var depth = 0; parent != null && !ReferenceEquals(parent, item) && depth < 64; depth++)
+        for (var depth = 0; parent != null && !Spt50.Il2.Same(parent, item) && depth < 64; depth++)
         {
             if (GameBridge.Get(parent, "Id")?.ToString() == itemId) return true;
             item = parent;

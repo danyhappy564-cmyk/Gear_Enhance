@@ -166,7 +166,7 @@ public sealed partial class Plugin
         {
             var template = GameBridge.Get(item, "Template");
             var repairable = Component(item, "RepairableComponent");
-            var center = GameBridge.RequiredMethod(item.GetType(), "GetTotalCenterOfImpact", 1).Invoke(item, new object[] { false });
+            var center = GameBridge.RequiredMethod(GameBridge.Real(item).GetType(), "GetTotalCenterOfImpact", 1).Invoke(GameBridge.Real(item), new object[] { false });
             return new WeaponStats
             {
                 RecoilUp = Float(GameBridge.Get(template, "RecoilForceUp")), RecoilBack = Float(GameBridge.Get(template, "RecoilForceBack")),
@@ -208,7 +208,7 @@ internal static class ArmorStatus
             result.Turn = Float(GameBridge.Get(penalty, "MousePenalty"));
             result.Ergonomics = Float(GameBridge.Get(penalty, "WeaponErgonomicPenalty"));
             var zones = new HashSet<string>();
-            var seen = new HashSet<object>();
+            var seen = new HashSet<object>(NativeKey.Instance);
             var plate = 0;
             // Slots are immediate children; AllSlots already flattens descendants. Never read grids.
             var queue = new Queue<(object Item, int Depth, bool Locked)>();
@@ -221,13 +221,13 @@ internal static class ArmorStatus
                 if (component != null)
                 {
                     var hasZones = false;
-                    if (GameBridge.Get(component, "ArmorColliders") is IEnumerable colliders)
-                        foreach (var collider in colliders)
+                    if (GameBridge.Get(component, "ArmorColliders") is { } colliders)
+                        foreach (var collider in GameBridge.Items(colliders))
                             if (collider != null) { zones.Add("soft:" + collider); hasZones = true; result.HeadGear |= MythicText.HeadZone(collider.ToString()); }
                     var hasPlates = false;
-                    var getPlates = component.GetType().GetMethod("GetArmorPlateColliders", Type.EmptyTypes);
-                    if (getPlates?.Invoke(component, null) is IEnumerable collidersPlate)
-                        foreach (var collider in collidersPlate)
+                    var getPlates = GameBridge.Real(component).GetType().GetMethod("GetArmorPlateColliders", Type.EmptyTypes);
+                    if (getPlates?.Invoke(GameBridge.Real(component), null) is { } collidersPlate)
+                        foreach (var collider in GameBridge.Items(collidersPlate))
                             if (collider != null) { zones.Add("plate:" + collider); hasPlates = true; }
                     result.Zones = hasZones || hasPlates ? zones.Count : result.Zones;
                     var armorClass = Float(GameBridge.Get(component, "ArmorClass"));
@@ -256,8 +256,8 @@ internal static class ArmorStatus
                         result.Ergonomics = Add(result.Ergonomics, Float(GameBridge.Get(component, "WeaponErgonomicPenalty")));
                     }
                 }
-                if (depth >= 3 || !(GameBridge.Get(current, "Slots") is IEnumerable slots)) continue;
-                foreach (var slot in slots)
+                if (depth >= 3 || !(GameBridge.Get(current, "Slots") is { } slots)) continue;
+                foreach (var slot in GameBridge.Items(slots))
                 {
                     var contained = GameBridge.Get(slot, "ContainedItem");
                     if (contained != null) queue.Enqueue((contained, depth + 1, GameBridge.Get(slot, "Locked") is true));
@@ -271,9 +271,9 @@ internal static class ArmorStatus
 
     internal static object Component(object item, string typeName)
     {
-        if (!(GameBridge.Get(item, "Components") is IEnumerable components)) return null;
-        foreach (var component in components)
-            for (var type = component?.GetType(); type != null; type = type.BaseType)
+        if (!(GameBridge.Get(item, "Components") is { } components)) return null;
+        foreach (var component in GameBridge.Items(components))
+            for (var type = GameBridge.Real(component)?.GetType(); type != null; type = type.BaseType)
                 if (type.Name == typeName) return component;
         return null;
     }

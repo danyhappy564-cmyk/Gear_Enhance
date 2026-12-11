@@ -16,8 +16,8 @@ internal static class CloneLinks
     // Original(): the original's id, null for a settled "no copy", Pending when not settled yet
     // (no slot yet, no world player yet) so the next read tries again instead of caching it.
     private const string Pending = "\0";
-    private static readonly ConditionalWeakTable<object, Link> links = new ConditionalWeakTable<object, Link>();
-    private static readonly ConditionalWeakTable<object, Link>.CreateValueCallback newLink = _ => new Link();
+    private static readonly NativeTable<Link> links = new NativeTable<Link>();
+    private static readonly Func<object, Link> newLink = _ => new Link();
     private static Type slotType;
 
     // Id the records are kept under: the item's own, or its original for a hideout copy.
@@ -37,7 +37,7 @@ internal static class CloneLinks
         string found;
         try { found = Original(item); }
         catch (Exception) { found = Pending; }
-        if (ReferenceEquals(found, Pending)) { settled = false; return id; }
+        if (Spt50.Il2.Same(found, Pending)) { settled = false; return id; }
         link.Id = found;
         link.Version = version;
         return found ?? id;
@@ -60,32 +60,32 @@ internal static class CloneLinks
         for (var depth = 0; depth < 16; depth++)
         {
             var container = GameBridge.Get(GameBridge.Get(current, "CurrentAddress"), "Container");
-            if (container == null || !slotType.IsInstanceOfType(container)) break;
+            if (container == null || !GameBridge.Is(container, slotType)) break;
             path.Add(GameBridge.Get(container, "ID") as string);
             current = GameBridge.Get(container, "ParentItem");
             if (current == null) return Why("슬롯 부모 없음", Pending);
         }
         // A copy read before it is slotted is tried again; loose items stay as they are.
         if (path.Count == 0) return Pending;
-        if (ReferenceEquals(current, own)) return Why("원본 장비(연결 불필요)", null);
+        if (Spt50.Il2.Same(current, own)) return Why("원본 장비(연결 불필요)", null);
         // The hideout world holds only the PMC, so any other equipment root is its copy.
-        if (!(GameBridge.Get(current, "AllSlots") is IEnumerable)) return Why("장비 루트 아님: " + current.GetType().Name, null);
+        if (!GameBridge.IsCollection(GameBridge.Get(current, "AllSlots"))) return Why("장비 루트 아님: " + current.GetType().Name, null);
         var target = own;
         for (var index = path.Count - 1; index >= 0 && target != null; index--)
             target = GameBridge.Get(Slot(target, path[index]), "ContainedItem");
         if (target == null) return Why("원본 같은 칸 비었음: " + string.Join("/", path), null);
-        if (ReferenceEquals(target, item)) return null;
+        if (Spt50.Il2.Same(target, item)) return null;
         if (GameBridge.Get(target, "StringTemplateId") as string != GameBridge.Get(item, "StringTemplateId") as string)
             return Why("원본 같은 칸 템플릿 다름: " + string.Join("/", path), null);
         var id = GameBridge.Get(target, "Id")?.ToString();
         return Why("연결 성공 " + string.Join("/", path) + " → " + id, id);
     }
 
-    internal static string WorldName() => World()?.GetType().Name ?? "없음";
+    internal static string WorldName() => GameBridge.Real(World())?.GetType().Name ?? "없음";
 
     private static bool InHideout(object world)
     {
-        for (var type = world.GetType(); type != null; type = type.BaseType)
+        for (var type = GameBridge.Real(world).GetType(); type != null; type = type.BaseType)
             if (type.Name == "HideoutGameWorld") return true;
         return false;
     }
@@ -110,8 +110,8 @@ internal static class CloneLinks
 
     private static object Slot(object compound, string name)
     {
-        if (!(GameBridge.Get(compound, "AllSlots") is IEnumerable slots)) return null;
-        foreach (var slot in slots)
+        if (!(GameBridge.Get(compound, "AllSlots") is { } slots)) return null;
+        foreach (var slot in GameBridge.Items(slots))
             if (GameBridge.Get(slot, "ID") as string == name) return slot;
         return null;
     }

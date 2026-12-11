@@ -36,7 +36,7 @@ internal static class MythicFrame
     {
         if (!(view is Component component) || component == null) return;
         component.transform.Find(FrameName)?.gameObject.SetActive(false);
-        shown.RemoveAll(entry => ReferenceEquals(entry.View, component));
+        shown.RemoveAll(entry => Spt50.Il2.Same(entry.View, component));
     }
 
     internal static void Show(object view)
@@ -45,12 +45,12 @@ internal static class MythicFrame
         var frame = component.transform.Find(FrameName) ?? Create(component.transform);
         frame.gameObject.SetActive(true);
         frame.SetAsLastSibling();
-        if (shown.Exists(entry => ReferenceEquals(entry.View, component))) return;
-        var entry = new Shown { View = component, Frame = (RectTransform)frame };
+        if (shown.Exists(entry => Spt50.Il2.Same(entry.View, component))) return;
+        var entry = new Shown { View = component, Frame = GameBridge.Rt(frame) };
         entry.Glow = frame.GetChild(0).GetComponent(image);
         entry.Inset = frame.GetChild(1).GetComponent(image);
         var mask = frame.GetChild(2);
-        entry.Band = (RectTransform)mask.GetChild(0);
+        entry.Band = GameBridge.Rt(mask.GetChild(0));
         entry.Shine = entry.Band.GetComponent(image);
         for (var side = 0; side < 4; side++)
         {
@@ -233,9 +233,9 @@ internal static class MythicFrame
 
     private static RectTransform Rect(string name, Transform parent)
     {
-        var child = new GameObject(name, typeof(RectTransform));
+        var child = new GameObject(name); child.AddComponent<RectTransform>();
         child.layer = parent.gameObject.layer;
         child.transform.SetParent(parent, false);
-        return (RectTransform)child.transform;
+        return GameBridge.Rt(child.transform);
     }
 }

@@ -202,8 +202,8 @@ internal static class TranscendPatches
     // Weapon instance → its transcendence, refreshed when the records change. A weapon's
     // id and fire modes never change, so shots after the first need no reflection.
     internal sealed class WeaponInfo { internal int Version = -1, Second, Third; internal bool Automatic; }
-    private static readonly ConditionalWeakTable<object, WeaponInfo> weapons = new ConditionalWeakTable<object, WeaponInfo>();
-    private static readonly ConditionalWeakTable<object, WeaponInfo>.CreateValueCallback newInfo = _ => new WeaponInfo();
+    private static readonly NativeTable<WeaponInfo> weapons = new NativeTable<WeaponInfo>();
+    private static readonly Func<object, WeaponInfo> newInfo = _ => new WeaponInfo();
 
     internal static WeaponInfo Weapon(object weapon)
     {
@@ -299,12 +299,12 @@ internal static class TranscendPatches
     // Only operations whose rewritten read did not take: every other one leaves the postfix at
     // the lookup. The reflection below runs per frame only for these, only while firing.
     private sealed class CorrectedFire { internal object Weapon; internal int Rate; }
-    private static readonly ConditionalWeakTable<object, CorrectedFire> correctedOperations = new ConditionalWeakTable<object, CorrectedFire>();
+    private static readonly NativeTable<CorrectedFire> correctedOperations = new NativeTable<CorrectedFire>();
 
     // Shots of one trigger pull of a player weapon: a gap over 0.4 s starts a new burst.
     // After 12 shots the measured rate is logged, at most 8 times per game session.
     private sealed class Burst { internal float Start, Last; internal int Shots; internal int Rate; internal bool Logged; internal string Id; }
-    private static readonly ConditionalWeakTable<object, Burst> bursts = new ConditionalWeakTable<object, Burst>();
+    private static readonly NativeTable<Burst> bursts = new NativeTable<Burst>();
     private static int burstLogs;
 
     private static void AutomaticShot(object __instance)
@@ -420,7 +420,7 @@ internal static class TranscendPatches
             origin ??= id;
             if (depth == 0 || Registry.Registered(id, origin)) best = Math.Max(best, Registry.TranscendLevel(id, TranscendTrack.Third));
             var parent = GameBridge.SlotParent(item);
-            if (ReferenceEquals(item, parent)) break;
+            if (Spt50.Il2.Same(item, parent)) break;
             item = parent;
         }
         return best;
@@ -462,7 +462,7 @@ internal static class TranscendPatches
     {
         if (template == null) return 0;
         templateClass ??= GameBridge.RuntimeType("EFT.InventoryLogic.IArmorComponentTemplate")?.GetProperty("ArmorClass");
-        if (templateClass != null && templateClass.DeclaringType.IsInstanceOfType(template) && templateClass.GetValue(template) is int value) return value;
+        if (templateClass != null && GameBridge.Is(template, templateClass.DeclaringType) && templateClass.GetValue(template) is int value) return value;
         return GameBridge.Get(template, "ArmorClass") is int named ? named : GameBridge.Get(template, "armorClass") is int field ? field : 0;
     }
 
@@ -551,10 +551,8 @@ internal static class TranscendPatches
     {
         try
         {
-            if (!(GameBridge.Get(__instance, "Attributes") is IList attributes)) return;
-            for (var i = 0; i < attributes.Count; i++)
+            foreach (var attribute in GameBridge.Items(GameBridge.Get(__instance, "Attributes")))
             {
-                var attribute = attributes[i];
                 var id = GameBridge.Get(attribute, "Id");
                 if (Equals(id, recoilBackId)) WrapRecoilBack(__instance, attribute);
                 else if (Equals(id, fireRateId)) WrapFireRate(__instance, attribute);

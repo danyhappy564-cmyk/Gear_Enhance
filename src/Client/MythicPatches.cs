@@ -83,13 +83,13 @@ internal static class MythicPatches
     {
         // Ammo readers share this check on hot paths; bind the world getter once instead
         // of reflection Invoke on every read. Tests can still supply an absent world.
-        if (!ReferenceEquals(readWorldProperty, worldInstance))
+        if (!Spt50.Il2.Same(readWorldProperty, worldInstance))
         {
             readWorld = worldInstance == null ? null : (Func<object>)Delegate.CreateDelegate(typeof(Func<object>), worldInstance.GetGetMethod(true));
             readWorldProperty = worldInstance;
         }
         var current = readWorld?.Invoke();
-        if (!ReferenceEquals(current, world) || mainProfile == null)
+        if (!Spt50.Il2.Same(current, world) || mainProfile == null)
         {
             world = current;
             var player = GameBridge.Get(current, "MainPlayer");
@@ -126,7 +126,7 @@ internal static class MythicPatches
             if (!Main(out _, out var equipment) || equipment == null) return;
             var item = GameBridge.Get(__instance, "Item");
             var owner = GameBridge.Get(item, "Owner");
-            if (owner == null || !ReferenceEquals(ownerRoot.GetValue(owner), equipment)) return;
+            if (owner == null || !Spt50.Il2.Same(ownerRoot.GetValue(owner), equipment)) return;
             var holder = Holder(item);
             if (holder == null) return;
             var zone = __args[0]?.ToString();
@@ -152,7 +152,7 @@ internal static class MythicPatches
 
     // Id of the mythic armor whose extra zones this component carries, or null. The carrier is
     // the armor itself or one of the parts in its slots: the highest class non-plate armor.
-    private static readonly Dictionary<object, (double At, object Carrier)> carriers = new Dictionary<object, (double, object)>();
+    private static readonly Dictionary<object, (double At, object Carrier)> carriers = new Dictionary<object, (double, object)>(NativeKey.Instance);
     private static string Holder(object item)
     {
         var id = CloneLinks.EffectId(item);
@@ -171,7 +171,7 @@ internal static class MythicPatches
             if (carriers.Count > 64) carriers.Clear();
             carriers[root] = cached = (now, Carrier(root));
         }
-        return ReferenceEquals(cached.Carrier, item) ? id : null;
+        return Spt50.Il2.Same(cached.Carrier, item) ? id : null;
     }
 
     private static object Carrier(object root)
@@ -186,8 +186,8 @@ internal static class MythicPatches
             if (armorClass > bestClass) { best = candidate; bestClass = armorClass; }
         }
         Consider(root);
-        if (GameBridge.Get(root, "AllSlots") is IEnumerable slots)
-            foreach (var slot in slots)
+        if (GameBridge.Get(root, "AllSlots") is { } slots)
+            foreach (var slot in GameBridge.Items(slots))
             {
                 var part = GameBridge.Get(slot, "ContainedItem");
                 if (part != null) Consider(part);
@@ -197,8 +197,8 @@ internal static class MythicPatches
 
     private static object Armor(object item)
     {
-        if (!(GameBridge.Get(item, "Components") is IEnumerable components)) return null;
-        foreach (var component in components) if (armorType.IsInstanceOfType(component)) return component;
+        if (!(GameBridge.Get(item, "Components") is { } components)) return null;
+        foreach (var component in GameBridge.Items(components)) if (GameBridge.Is(component, armorType)) return component;
         return null;
     }
 

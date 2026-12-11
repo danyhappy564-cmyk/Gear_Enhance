@@ -37,7 +37,7 @@ public sealed partial class Plugin
 
     private void EnsurePolicyStyles()
     {
-        if (ReferenceEquals(policySource, small)) return;
+        if (Spt50.Il2.Same(policySource, small)) return;
         policySource = small;
         GUIStyle Wrapped(GUIStyle style) { style.wordWrap = true; style.alignment = TextAnchor.UpperLeft; return style; }
         // .policy-box 12 px, .policy-note 11 px orange, small 11 px grey (mockup).

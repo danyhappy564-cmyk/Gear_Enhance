@@ -82,7 +82,7 @@ public sealed partial class Plugin
         var subject = popupQuote;
         popup = PopupKind.None;
         if (kind == PopupKind.RerollConfirm) { RunManaged(subject, Loc.L("부위 다시 뽑기 완료", "Zone rerolled"), true); return; }
-        if (subject == null || !ReferenceEquals(subject, quote)) { RefreshQuote(); return; }
+        if (subject == null || !Spt50.Il2.Same(subject, quote)) { RefreshQuote(); return; }
         destructionConfirmed = true;
         if (kind == PopupKind.RiskConfirm && popupSkip) skipRiskConfirm = true;
         Execute(confirmInstant);
@@ -109,7 +109,7 @@ public sealed partial class Plugin
         // Design 7.1: the popup's effects start when its result sound does.
         main.Enqueue(() =>
         {
-            if (popup == PopupKind.Result && ReferenceEquals(resultReceipt, receipt)) popupStarted = Clock;
+            if (popup == PopupKind.Result && Spt50.Il2.Same(resultReceipt, receipt)) popupStarted = Clock;
             PlayFeedback(cue);
         });
     }
@@ -431,7 +431,7 @@ public sealed partial class Plugin
     // popTitle at another size, made once per size (the skin is rebuilt with new styles).
     private GUIStyle PopStyle(int size)
     {
-        if (!ReferenceEquals(popStyleSource, popTitle)) { popStyles.Clear(); popStyleSource = popTitle; }
+        if (!Spt50.Il2.Same(popStyleSource, popTitle)) { popStyles.Clear(); popStyleSource = popTitle; }
         if (!popStyles.TryGetValue(size, out var style)) popStyles[size] = style = new GUIStyle(popTitle) { fontSize = size };
         return style;
     }
@@ -455,7 +455,7 @@ public sealed partial class Plugin
 
     private (float Label, float Now, float Next) EffectWidths(string label, string now, string next)
     {
-        if (!ReferenceEquals(effectStyleSource, body))
+        if (!Spt50.Il2.Same(effectStyleSource, body))
         {
             effectStyleSource = body;
             effectLabelStyle = new GUIStyle(body) { fontSize = 14, wordWrap = true };

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using BepInEx.Configuration;
 using HarmonyLib;
-using Newtonsoft.Json;
 
 namespace GearEnhance;
 
@@ -71,7 +70,7 @@ public sealed partial class Plugin
         backgroundSyncing = true;
         try
         {
-            var settings = JsonConvert.SerializeObject(Settings());
+            var settings = Json.Serialize(Settings());
             await GameBridge.Flush(active);
             if (!await GameBridge.WithTimeout(GameBridge.SyncInserts(active, settings, autoRegister.Value)))
             {
@@ -97,7 +96,7 @@ public sealed partial class Plugin
     // caller shows the error instead of quoting (reloading runs the sync again).
     private async Task ApplyInserts(object active)
     {
-        if (!await GameBridge.WithTimeout(GameBridge.SyncInserts(active, JsonConvert.SerializeObject(Settings()), autoRegister.Value)))
+        if (!await GameBridge.WithTimeout(GameBridge.SyncInserts(active, Json.Serialize(Settings()), autoRegister.Value)))
             Logger.LogWarning("방탄판 맞추기 실패(서버가 거절). 보험·방탄판 창에서 적용할 수 있습니다.");
     }
 

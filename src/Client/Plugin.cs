@@ -4,15 +4,42 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Configuration;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using UnityEngine;
 
 namespace GearEnhance;
 
 [BepInPlugin("rf.gearenhance", "Gear Enhance", EnhanceProtocol.ModVersion)]
-public sealed partial class Plugin : BaseUnityPlugin
+public sealed partial class Plugin : BasePlugin
 {
     internal static Plugin Instance;
+    // BasePlugin is not a MonoBehaviour: Load runs what Awake did, and PluginRunner drives Update/OnGUI.
+    // Start ran after every plugin's Awake; the first Update is the same moment here.
+    private ManualLogSource Logger => Log;
+    private bool started;
+    private const int WindowId = 0x6E4A11;
+    private static string PluginDirectory => System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
+    private static void Destroy(UnityEngine.Object o) => UnityEngine.Object.Destroy(o);
+    private static T Instantiate<T>(T o) where T : UnityEngine.Object => UnityEngine.Object.Instantiate(o);
+    private GameObject host;
+    // MonoBehaviour.gameObject stand-in: a hidden object that lives across scenes (audio source host).
+    private GameObject gameObject
+    {
+        get
+        {
+            if (host != null) return host;
+            host = new GameObject("GearEnhance.Host") { hideFlags = HideFlags.HideAndDontSave };
+            UnityEngine.Object.DontDestroyOnLoad(host);
+            return host;
+        }
+    }
+    public override void Load()
+    {
+        Awake();
+        PluginRunner.Start(this, update: () => { if (!started) { started = true; Start(); } Update(); }, onGui: OnGUI);
+    }
     private Harmony harmony;
     private bool patched;
     private ConfigEntry<bool> menuEnabled, soundsEnabled, providedSounds, detailedLogging, insuranceUninsured;
@@ -198,25 +225,25 @@ public sealed partial class Plugin : BaseUnityPlugin
         ConfigureTranscend();
         Config.SettingChanged += (_, args) => main.Enqueue(() =>
         {
-            if (ReferenceEquals(args.ChangedSetting, detailedLogging))
+            if (Spt50.Il2.Same(args.ChangedSetting, detailedLogging))
             {
                 LogDetailed($"강화 상세 로그 ON: 효과음={soundsEnabled.Value}, 전용={providedSounds.Value}, 음량={soundVolume.Value:0.##}%");
                 return;
             }
-            if (ReferenceEquals(args.ChangedSetting, insuranceMark) || ReferenceEquals(args.ChangedSetting, insurancePlace)
-                || ReferenceEquals(args.ChangedSetting, insuranceUninsured))
+            if (Spt50.Il2.Same(args.ChangedSetting, insuranceMark) || Spt50.Il2.Same(args.ChangedSetting, insurancePlace)
+                || Spt50.Il2.Same(args.ChangedSetting, insuranceUninsured))
             {
                 ApplyInsuranceMark();
                 ItemMarkers.RefreshAll();
                 return;
             }
-            if (ReferenceEquals(args.ChangedSetting, language) || ReferenceEquals(args.ChangedSetting, customLanguage))
+            if (Spt50.Il2.Same(args.ChangedSetting, language) || Spt50.Il2.Same(args.ChangedSetting, customLanguage))
             {
                 ApplyLanguage();
                 ItemMarkers.RefreshAll();
                 return;
             }
-            if (ReferenceEquals(args.ChangedSetting, developerSavePassword))
+            if (Spt50.Il2.Same(args.ChangedSetting, developerSavePassword))
             {
                 var save = SaveMatches(developerSavePassword.Value);
                 if (save == developerSave) return;
@@ -226,7 +253,7 @@ public sealed partial class Plugin : BaseUnityPlugin
                 syncWanted = true;
                 return;
             }
-            if (ReferenceEquals(args.ChangedSetting, developerPassword))
+            if (Spt50.Il2.Same(args.ChangedSetting, developerPassword))
             {
                 var unlocked = DeveloperLock.Matches(developerPassword.Value);
                 if (unlocked == developerUnlocked) return;
@@ -238,8 +265,8 @@ public sealed partial class Plugin : BaseUnityPlugin
                 if (!unlocked) RequestSandboxEnd();
                 // Effective balance values changed: fall through to refresh quotes and effects.
             }
-            if (ReferenceEquals(args.ChangedSetting, soundsEnabled) || ReferenceEquals(args.ChangedSetting, providedSounds)
-                || ReferenceEquals(args.ChangedSetting, soundVolume))
+            if (Spt50.Il2.Same(args.ChangedSetting, soundsEnabled) || Spt50.Il2.Same(args.ChangedSetting, providedSounds)
+                || Spt50.Il2.Same(args.ChangedSetting, soundVolume))
             {
                 feedbackAudio?.Stop(); feedbackUnavailable = providedFeedbackUnavailable = uiFeedbackUnavailable = false;
                 if (providedSounds.Value && feedbackAudio == null) PrepareFeedback();
@@ -295,7 +322,7 @@ public sealed partial class Plugin : BaseUnityPlugin
     private void ApplyLanguage()
     {
         var chosen = Chosen(language.Value);
-        var rows = LangFiles.Load(chosen, System.IO.Path.GetDirectoryName(Info.Location), customLanguage?.Value, out var note);
+        var rows = LangFiles.Load(chosen, PluginDirectory, customLanguage?.Value, out var note);
         if (note != null) Logger.LogWarning("Gear Enhance: 번역 파일을 읽지 못해 영어로 표시합니다 / translation file not usable, showing English: " + note);
         Loc.Set(chosen, rows);
         developerOptions.SetLanguage(Loc.English);
@@ -493,7 +520,7 @@ public sealed partial class Plugin : BaseUnityPlugin
     {
         try
         {
-            if (selectedItem != null) GameBridge.RequiredMethod(selectedItem.GetType(), "UpdateAttributes", 0).Invoke(selectedItem, null);
+            if (selectedItem != null) GameBridge.RequiredMethod(GameBridge.Real(selectedItem).GetType(), "UpdateAttributes", 0).Invoke(GameBridge.Real(selectedItem), null);
             GameBridge.RefreshGameplay();
             ItemMarkers.Refresh(itemId);
         }
@@ -609,17 +636,16 @@ public sealed partial class Plugin : BaseUnityPlugin
     private void CreateBlocker()
     {
         if (blocker != null) return;
-        var raycaster = GameBridge.RuntimeType("UnityEngine.UI.GraphicRaycaster");
-        var image = GameBridge.RuntimeType("UnityEngine.UI.Image");
-        if (raycaster == null || image == null) throw new TypeLoadException("Unity UI를 찾을 수 없습니다.");
-        blocker = new GameObject("GearEnhance.InputBlocker", typeof(RectTransform), typeof(Canvas), raycaster, image);
-        DontDestroyOnLoad(blocker);
-        var canvas = blocker.GetComponent<Canvas>();
+        blocker = new GameObject("GearEnhance.InputBlocker");
+        var rect = blocker.AddComponent<RectTransform>();
+        var canvas = blocker.AddComponent<Canvas>();
+        blocker.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+        var image = blocker.AddComponent<UnityEngine.UI.Image>();
+        UnityEngine.Object.DontDestroyOnLoad(blocker);
         canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = short.MaxValue;
-        var rect = blocker.GetComponent<RectTransform>();
         rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
         rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
-        AccessTools.Property(image, "color").SetValue(blocker.GetComponent(image), Color.clear);
+        image.color = Color.clear;
     }
     private void Close()
     {

@@ -4,8 +4,11 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
 using HarmonyLib;
-using Newtonsoft.Json;
 
 namespace GearEnhance;
 
@@ -21,10 +24,86 @@ internal static class GameBridge
         if (type != null) runtimeTypes.TryAdd(name, type);
         return type;
     }
+    // IL2CPP: a game object arrives wrapped as the type its getter declares (Item, not Weapon), and reflection
+    // on the wrapper only sees that type's members. Rewrap it as its real class, found from the native class
+    // pointer (nearest ancestor with a managed wrapper when the class itself has none, e.g. closed generics).
+    private static readonly ConcurrentDictionary<IntPtr, ConstructorInfo> wrappers = new ConcurrentDictionary<IntPtr, ConstructorInfo>();
+    internal static object Real(object value)
+    {
+        if (!(value is Il2CppObjectBase native) || native.Pointer == IntPtr.Zero) return value;
+        var klass = IL2CPP.il2cpp_object_get_class(native.Pointer);
+        if (!wrappers.TryGetValue(klass, out var ctor)) wrappers[klass] = ctor = Wrapper(klass);
+        return ctor == null || ctor.DeclaringType == value.GetType() ? value : ctor.Invoke(new object[] { native.Pointer });
+    }
+    private static ConstructorInfo Wrapper(IntPtr klass)
+    {
+        for (var k = klass; k != IntPtr.Zero; k = IL2CPP.il2cpp_class_get_parent(k))
+        {
+            var type = ManagedType(k, 0);
+            if (type == null || type.ContainsGenericParameters) continue;
+            var ctor = type.GetConstructor(new[] { typeof(IntPtr) });
+            if (ctor != null) return ctor;
+        }
+        return null;
+    }
+    private static Type ManagedType(IntPtr klass, int depth)
+    {
+        var name = Marshal.PtrToStringAnsi(IL2CPP.il2cpp_class_get_name(klass));
+        if (string.IsNullOrEmpty(name) || depth > 8) return null;
+        var outer = IL2CPP.il2cpp_class_get_declaring_type(klass);
+        if (outer != IntPtr.Zero)
+            return ManagedType(outer, depth + 1)?.GetNestedType(name, BindingFlags.Public | BindingFlags.NonPublic);
+        var space = Marshal.PtrToStringAnsi(IL2CPP.il2cpp_class_get_namespace(klass));
+        var full = string.IsNullOrEmpty(space) ? name : space + "." + name;
+        return RuntimeType(full) ?? (full.StartsWith("System.") ? RuntimeType("Il2Cpp" + full) : null);
+    }
+
+    internal static UnityEngine.RectTransform Rt(UnityEngine.Component c) => c == null ? null : c.TryCast<UnityEngine.RectTransform>();
+
+    // Type test on the native class: `is`/IsInstanceOfType only see the wrapper.
+    internal static bool Is(object value, Type type)
+    {
+        if (value == null || type == null) return false;
+        if (value is Il2CppObjectBase native && typeof(Il2CppObjectBase).IsAssignableFrom(type))
+        {
+            var klass = Il2CppClassPointerStore.GetNativeClassPointer(type);
+            return klass != IntPtr.Zero && native.Pointer != IntPtr.Zero
+                && IL2CPP.il2cpp_class_is_assignable_from(klass, IL2CPP.il2cpp_object_get_class(native.Pointer));
+        }
+        return type.IsInstanceOfType(value);
+    }
+
+    // Walk a game collection (IL2CPP List/array/IEnumerable, or a managed one). Not one: nothing.
+    internal static IEnumerable<object> Items(object value)
+    {
+        if (value == null || value is string) yield break;
+        if (value is IEnumerable managed) { foreach (var x in managed) yield return x; yield break; }
+        value = Real(value);
+        var type = value.GetType();
+        var count = type.GetProperty("Count", BindingFlags.Public | BindingFlags.Instance);
+        var at = type.GetMethod("get_Item", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(int) }, null);
+        if (count != null && at != null && count.GetValue(value) is int n)
+        {
+            for (var i = 0; i < n && i < 100000; i++) yield return at.Invoke(value, new object[] { i });
+            yield break;
+        }
+        var start = type.GetMethod("GetEnumerator", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null);
+        var walker = start?.Invoke(value, null);
+        if (walker == null) yield break;
+        walker = Real(walker);
+        var move = walker.GetType().GetMethod("MoveNext", Type.EmptyTypes);
+        var current = walker.GetType().GetProperty("Current");
+        if (move == null || current == null) yield break;
+        for (var i = 0; i < 100000 && move.Invoke(walker, null) is true; i++) yield return current.GetValue(walker);
+    }
+    internal static bool IsCollection(object value) => value is IEnumerable && !(value is string)
+        || value is Il2CppObjectBase && (value.GetType().GetMethod("GetEnumerator", Type.EmptyTypes) != null || Real(value).GetType().GetMethod("GetEnumerator", Type.EmptyTypes) != null);
+
     private static readonly ConcurrentDictionary<(Type, string), MemberInfo> members = new ConcurrentDictionary<(Type, string), MemberInfo>();
     internal static object Get(object instance, string name)
     {
         if (instance == null) return null;
+        if (!(instance is Type)) instance = Real(instance);
         var member = Member(instance, name);
         var target = instance is Type ? null : instance;
         return member is PropertyInfo property ? property.GetValue(target)
@@ -35,6 +114,7 @@ internal static class GameBridge
     internal static bool Set(object instance, string name, object value)
     {
         if (instance == null) return false;
+        if (!(instance is Type)) instance = Real(instance);
         var member = Member(instance, name);
         var target = instance is Type ? null : instance;
         if (member is FieldInfo field && !field.IsInitOnly) { field.SetValue(target, value); return true; }
@@ -70,10 +150,8 @@ internal static class GameBridge
 
     internal static bool InStash(object context)
     {
-        var status = RuntimeType("EFT.InGameStatus");
-        var inRaid = Get(status, "InRaid");
-        return inRaid is false && RuntimeType("EFT.InventoryLogic.BackEndInventoryController")
-            ?.IsInstanceOfType(Get(context, "_inventoryController")) == true;
+        return !EFT.InGameStatus.InRaid
+            && Is(Get(context, "_inventoryController"), typeof(EFT.InventoryLogic.BackEndInventoryController));
     }
 
     private const string ArmoredEquipment = "57bef4c42459772e8d35a53b";
@@ -92,7 +170,7 @@ internal static class GameBridge
         {
             if (Array.IndexOf(bases, Get(template, "_id")?.ToString()) >= 0) return true;
             var parent = Get(template, "Parent");
-            if (ReferenceEquals(parent, template)) break;
+            if (Spt50.Il2.Same(parent, template)) break;
             template = parent;
         }
         return false;
@@ -105,7 +183,7 @@ internal static class GameBridge
     // are never enhanced alone. Matches SptEnhanceBackend.IsArmorPart on the server.
     internal static bool IsArmorPart(object item) => HasBase(item, ArmoredBase) && !HasBase(item, WornArmorBases);
 
-    internal static bool IsWeapon(object item) => RuntimeType("EFT.InventoryLogic.Weapon")?.IsInstanceOfType(item) == true;
+    internal static bool IsWeapon(object item) => Is(item, typeof(EFT.InventoryLogic.Weapon));
     internal static string ProfileId(object session) => Get(Get(session, "Profile"), "Id")?.ToString() ?? "";
 
     // Only a slot (armor plate slot, helmet visor slot) links a part to its gear.
@@ -113,104 +191,75 @@ internal static class GameBridge
     internal static object SlotParent(object item)
     {
         var container = Get(Get(item, "CurrentAddress"), "Container");
-        return RuntimeType("EFT.InventoryLogic.Slot")?.IsInstanceOfType(container) == true ? Get(container, "ParentItem") : null;
+        return Is(container, typeof(EFT.InventoryLogic.Slot)) ? Get(container, "ParentItem") : null;
     }
 
     internal static void RefreshGameplay()
     {
-        var worldType = RuntimeType("EFT.GameWorld");
-        if (worldType == null) return;
-        var singleton = RuntimeType("Comfort.Common.Singleton`1")?.MakeGenericType(worldType);
-        var world = singleton == null ? null : AccessTools.Property(singleton, "Instance")?.GetValue(null);
-        var player = Get(world, "MainPlayer");
+        if (!Comfort.Common.Singleton<EFT.GameWorld>.Instantiated) return;
+        var player = Comfort.Common.Singleton<EFT.GameWorld>.Instance?.MainPlayer;
         if (player == null) return;
-        RequiredMethod(player.GetType(), "RecalculateEquipmentParams", 0).Invoke(player, null);
-        var hands = Get(player, "HandsController");
-        if (hands != null && RuntimeType("EFT.Player+FirearmController")?.IsInstanceOfType(hands) == true)
-            RequiredMethod(hands.GetType(), "WeaponModified", 0).Invoke(hands, null);
-        var shot = Get(Get(player, "ProceduralWeaponAnimation"), "Shootingg");
-        if (shot != null) RequiredMethod(shot.GetType(), "OnWeaponParametersChanged", 0).Invoke(shot, null);
-        // Left/right kick range (1.3.0 transcendence) is only rebuilt by this call.
-        if (shot != null && Get(shot, "_weapon") != null) RequiredMethod(shot.GetType(), "CalculateRecoilParameters", 0).Invoke(shot, null);
+        player.RecalculateEquipmentParams();
+        var hands = player.HandsController?.TryCast<EFT.Player.FirearmController>();
+        hands?.WeaponModified();
+        var shot = player.ProceduralWeaponAnimation?.Shootingg;
+        if (shot == null) return;
+        shot.OnWeaponParametersChanged();
+        // Left/right kick range (transcendence) is only rebuilt by this call.
+        if (shot._weapon != null) shot.CalculateRecoilParameters();
     }
 
     internal static void AddInteraction(object interactions, Action action)
     {
-        var type = RuntimeType("EFT.UI.DynamicContextInteraction")
-            ?? throw new TypeLoadException("SPT 4.1 DynamicContextInteraction");
-        var ctor = type.GetConstructors().Single(c => c.GetParameters().Length == 4);
         var caption = Loc.L("장비 강화", "Enhance gear");
-        var interaction = ctor.Invoke(new object[] { "rf.gear.enhance", caption, action, null });
-        var dictionary = Get(interactions, "_dynamicInteractions") as IDictionary
+        var interaction = new EFT.UI.DynamicContextInteraction("rf.gear.enhance", caption, action, null, null, null);
+        var dictionary = (Get(interactions, "_dynamicInteractions") as Il2CppSystem.Collections.Generic.Dictionary<string, EFT.UI.DynamicContextInteraction>)
             ?? throw new MissingFieldException("ContextInteractions._dynamicInteractions");
         dictionary[caption] = interaction;
     }
 
+    // The session the game sends inventory operations through (its wrapper may be any interface it was read as).
+    private static EFT.ClientBackendSession Session(object session) =>
+        (session as Il2CppObjectBase)?.TryCast<EFT.ClientBackendSession>() ?? throw new InvalidCastException("ClientBackendSession");
+
     internal static async Task Flush(object session)
     {
-        var task = (Task)RequiredMethod(session.GetType(), "FlushOperationQueue", 0).Invoke(session, null);
-        if (await Task.WhenAny(task, Task.Delay(15000)) != task)
-            throw new TimeoutException(Loc.L("기존 인벤토리 작업의 응답 시간이 초과됐습니다.", "Pending inventory actions timed out."));
-        await task;
-        var result = Get(task, "Result");
-        if (!Succeeded(result)) throw Loc.Invalid("기존 인벤토리 작업을 완료하지 못했습니다.", "Pending inventory actions failed.");
+        var task = Session(session).FlushOperationQueue();
+        var until = DateTime.UtcNow.AddSeconds(15);
+        while (!task.IsCompleted)
+        {
+            if (DateTime.UtcNow > until)
+                throw new TimeoutException(Loc.L("기존 인벤토리 작업의 응답 시간이 초과됐습니다.", "Pending inventory actions timed out."));
+            await Task.Delay(50);
+        }
+        if (!Succeeded(task.Result)) throw Loc.Invalid("기존 인벤토리 작업을 완료하지 못했습니다.", "Pending inventory actions failed.");
     }
 
-    internal static Task<bool> Execute(object session, string quoteId, bool destruction)
-    {
-        var method = RequiredMethod(session.GetType(), "SendOperationRightNow", 2);
-        var completion = new CallbackCompletion();
-        var callback = Delegate.CreateDelegate(method.GetParameters()[1].ParameterType, completion,
-            typeof(CallbackCompletion).GetMethod(nameof(CallbackCompletion.Complete)));
-        method.Invoke(session, new object[] {
-            new { Action = "GearEnhance", quoteId, confirmDestruction = destruction }, callback });
-        return completion.Source.Task;
-    }
+    internal static Task<bool> Execute(object session, string quoteId, bool destruction) =>
+        Send(session, Json.Serialize(new { Action = "GearEnhance", quoteId, confirmDestruction = destruction }));
 
-    // 1.3.0 plate sync after an insert: the server answers with the changed items (max
+    // Plate sync after an insert: the server answers with the changed items (max
     // durability) the same way as an enhancement, so the game applies them itself.
-    internal static Task<bool> SyncInserts(object session, string settings, bool autoRegister)
+    internal static Task<bool> SyncInserts(object session, string settings, bool autoRegister) =>
+        Send(session, Json.Serialize(new { Action = "GearEnhanceInserts", protocolVersion = EnhanceProtocol.Version, settings, autoRegister }));
+
+    // The game serialises the operation with its own Newtonsoft, so hand it one of that library's objects.
+    private static Task<bool> Send(object session, string operation)
     {
-        var method = RequiredMethod(session.GetType(), "SendOperationRightNow", 2);
-        var completion = new CallbackCompletion();
-        var callback = Delegate.CreateDelegate(method.GetParameters()[1].ParameterType, completion,
-            typeof(CallbackCompletion).GetMethod(nameof(CallbackCompletion.Complete)));
-        method.Invoke(session, new object[] {
-            new { Action = "GearEnhanceInserts", protocolVersion = EnhanceProtocol.Version, settings, autoRegister }, callback });
-        return completion.Source.Task;
+        var completion = new TaskCompletionSource<bool>();
+        Session(session).SendOperationRightNow(Newtonsoft.Json.Linq.JObject.Parse(operation),
+            (Action<Comfort.Common.IResult>)(result => completion.TrySetResult(Succeeded(result))));
+        return completion.Task;
     }
 
-    private sealed class CallbackCompletion
-    {
-        internal readonly TaskCompletionSource<bool> Source = new TaskCompletionSource<bool>();
-        public void Complete(object result) => Source.TrySetResult(Succeeded(result));
-    }
-
-    private static bool Succeeded(object result)
-    {
-        if (Get(result, "Succeed") is bool success) return success;
-        var contract = result?.GetType().GetInterfaces().FirstOrDefault(i => i.Name == "IResult");
-        return contract?.GetProperty("Succeed")?.GetValue(result) is bool value && value;
-    }
+    private static bool Succeeded(Comfort.Common.IResult result) => result != null && result.Succeed;
 
     internal static async Task<T> Query<T>(string path, object body) where T : class
     {
-        var json = JsonConvert.SerializeObject(body);
+        var json = Json.Serialize(body);
         var raw = await Task.Run(() =>
-        {
-            var type = RuntimeType("SPT.Common.Http.RequestHandler")
-                ?? throw new TypeLoadException("SPT.Common.Http.RequestHandler가 없습니다.");
-            var method = type.GetMethods(BindingFlags.Public | BindingFlags.Static).SingleOrDefault(m =>
-                m.Name == "PostJson" && m.GetParameters().Length >= 2
-                && m.GetParameters()[0].ParameterType == typeof(string)
-                && m.GetParameters()[1].ParameterType == typeof(string)
-                && m.GetParameters().Skip(2).All(p => p.IsOptional))
-                ?? throw new MissingMethodException("SPT RequestHandler.PostJson");
-            var args = method.GetParameters().Select(p => p.DefaultValue).ToArray();
-            args[0] = path; args[1] = json;
-            return method.Invoke(null, args) as string;
-        });
-        var response = JsonConvert.DeserializeObject<ApiReply<T>>(raw ?? "");
+            SPTushonka.Common.Http.RequestHandler.PostJson(path, json));
+        var response = Json.Deserialize<ApiReply<T>>(raw ?? "");
         if (response?.Ok != true || response.Data == null)
             throw new InvalidOperationException(response == null ? Loc.L("서버 응답을 읽을 수 없습니다.", "Cannot read the server response.")
                 : !Loc.English ? response.Error

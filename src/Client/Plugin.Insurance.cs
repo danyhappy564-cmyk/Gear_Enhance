@@ -25,7 +25,7 @@ public sealed partial class Plugin
 
     private void UpdateInsuranceText(EnhanceQuote view)
     {
-        if (ReferenceEquals(insuranceTextQuote, view) && insuranceTextRevision == Loc.Revision) return;
+        if (Spt50.Il2.Same(insuranceTextQuote, view) && insuranceTextRevision == Loc.Revision) return;
         insuranceTextQuote = view; insuranceTextRevision = Loc.Revision;
         insuranceHeaderNotice = InsuranceText.Notice(view);
         insuranceCreditText = InsuranceText.Credit(view);

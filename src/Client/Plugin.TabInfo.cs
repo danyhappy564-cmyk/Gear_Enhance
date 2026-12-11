@@ -69,7 +69,7 @@ public sealed partial class Plugin
         midScroll = GUI.BeginScrollView(view, midScroll, new Rect(0, 0, midWidth, Math.Max(midHeight, view.height)));
         var shown = insuranceQuote;
         UpdateInsuranceText(shown);
-        if (!ReferenceEquals(insuranceCreditSource, small))
+        if (!Spt50.Il2.Same(insuranceCreditSource, small))
         {
             insuranceCreditSource = small;
             insuranceCreditStyle = new GUIStyle(small) { fontSize = 11, wordWrap = true };
@@ -104,7 +104,7 @@ public sealed partial class Plugin
         if (!weapon) y = DrawPlateSection(y + 10, shown);
         var note = Loc.L("레이드에서 잃으면 확률만큼 강화된 채 우편으로 돌아옵니다. 한 번 쓰면 소모되고, 강화에 성공하거나 더 비싼 방탄판 차액을 내면 다시 가입해야 합니다. 상인 보험은 강화를 지켜 주지 않습니다(돌아와도 +0).",
             "If lost in a raid, it comes back enhanced by mail at this chance. Used up once it pays out; a successful upgrade or a paid plate difference needs a new policy. Trader insurance does not keep enhancements (returns +0).");
-        if (!ReferenceEquals(insuranceNoteSource, wrap))
+        if (!Spt50.Il2.Same(insuranceNoteSource, wrap))
         {
             insuranceNoteSource = wrap;
             // insNote uses normal line height, 13 px text and 12 x 16 px padding inside its border.
