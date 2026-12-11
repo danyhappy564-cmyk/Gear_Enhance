@@ -1,16 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Target framework and SPT references live in Spt50/Spt50.Server.props; the release zip is built by GearEnhance.Package.csproj -->
+  <Import Project="../../Spt50/Spt50.Server.props" />
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>GearEnhance.Server</AssemblyName>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <Version>1.4.3</Version>
+    <Version>2.0.0</Version>
+    <SkipPackage>true</SkipPackage>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="SPTushonka.Server.Core" Version="4.1.6" />
-    <!-- Ships with SPT 4.1.6 (HarmonyX 2.16.1); never copied into the mod folder. -->
-    <PackageReference Include="SPTushonka.Reflection" Version="4.1.6" ExcludeAssets="runtime" />
     <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="GearEnhance.Tests" />
   </ItemGroup>
