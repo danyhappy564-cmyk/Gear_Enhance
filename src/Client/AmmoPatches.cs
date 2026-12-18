@@ -28,15 +28,15 @@ internal static class AmmoPatches
         enabled = false;
         if (mythic == null) throw new MissingFieldException("EffectRegistry.mythic");
         var controller = typeof(Player.FirearmController);
-        harmony.Patch(AccessTools.Method(controller, nameof(Player.FirearmController.Shot)) ?? throw new MissingMethodException("FirearmController.Shot"),
+        ModuleHooks.Patch(AccessTools.Method(controller, nameof(Player.FirearmController.Shot)) ?? throw new MissingMethodException("FirearmController.Shot"),
             prefix: Hook(nameof(BeginWeaponShot)), finalizer: Hook(nameof(EndShot)));
-        harmony.Patch(AccessTools.Method(controller, nameof(Player.FirearmController.LauncherShot)) ?? throw new MissingMethodException("FirearmController.LauncherShot"),
+        ModuleHooks.Patch(AccessTools.Method(controller, nameof(Player.FirearmController.LauncherShot)) ?? throw new MissingMethodException("FirearmController.LauncherShot"),
             prefix: Hook(nameof(BeginShot)), finalizer: Hook(nameof(EndShot)));
-        harmony.Patch(AccessTools.Method(controller, nameof(Player.FirearmController.GetTotalMalfunctionChance)) ?? throw new MissingMethodException("FirearmController.GetTotalMalfunctionChance"),
+        ModuleHooks.Patch(AccessTools.Method(controller, nameof(Player.FirearmController.GetTotalMalfunctionChance)) ?? throw new MissingMethodException("FirearmController.GetTotalMalfunctionChance"),
             prefix: Hook(nameof(BeginMalfunction)), finalizer: Hook(nameof(EndShot)));
-        harmony.Patch(AccessTools.Method(controller, nameof(Player.FirearmController.GetSpecificMalfunctionVariants)) ?? throw new MissingMethodException("FirearmController.GetSpecificMalfunctionVariants"),
+        ModuleHooks.Patch(AccessTools.Method(controller, nameof(Player.FirearmController.GetSpecificMalfunctionVariants)) ?? throw new MissingMethodException("FirearmController.GetSpecificMalfunctionVariants"),
             prefix: Hook(nameof(BeginShot)), finalizer: Hook(nameof(EndShot)));
-        harmony.Patch(AccessTools.PropertyGetter(typeof(AmmoTemplate), nameof(AmmoTemplate.AmmoFactor)) ?? throw new MissingMethodException("AmmoTemplate.AmmoFactor"),
+        ModuleHooks.Patch(AccessTools.PropertyGetter(typeof(AmmoTemplate), nameof(AmmoTemplate.AmmoFactor)) ?? throw new MissingMethodException("AmmoTemplate.AmmoFactor"),
             postfix: Hook(nameof(TemplateFactor)));
         enabled = true;
         Plugin.LogInfo("신화 탄 불이익 감소 연결 / mythic ammo penalties: 사격·고장 계산 동안 탄 값 조정 (shot / malfunction scope)");

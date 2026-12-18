@@ -27,7 +27,7 @@ internal static class StatPatches
         Try("반동 / recoil", () => PatchGetter(harmony, weapon, "RecoilDelta", nameof(Recoil)));
         Try("인체공학 / ergonomics", () => PatchGetter(harmony, weapon, "ErgonomicsTotal", nameof(Ergonomics)));
         Try("산탄 확산 / shotgun spread", () => PatchGetter(harmony, weapon, "TotalShotgunDispersion", nameof(Precision)));
-        Try("정밀도 / precision", () => harmony.Patch(GameBridge.RequiredMethod(weapon, "GetTotalCenterOfImpact", 1),
+        Try("정밀도 / precision", () => ModuleHooks.Patch(GameBridge.RequiredMethod(weapon, "GetTotalCenterOfImpact", 1),
             postfix: Hook(nameof(Precision))));
         // The game folds these getters into the penalty sums it builds (EquipmentPenaltyComponent's lambdas,
         // one per armor piece), so those sums are patched as well; the getters still serve the other readers.
@@ -39,12 +39,12 @@ internal static class StatPatches
             var damage = GameBridge.RequiredMethod(armor, "ApplyDurabilityDamage", 2);
             if (damage.GetParameters()[0].ParameterType != typeof(float))
                 throw new MissingMethodException("ArmorComponent.ApplyDurabilityDamage(float, ...)");
-            harmony.Patch(damage, prefix: Hook(nameof(Durability)));
+            ModuleHooks.Patch(damage, prefix: Hook(nameof(Durability)));
         });
         Try("프로필 동기화 / profile sync", () =>
         {
             var profiles = GameBridge.RequiredMethod(RequiredType("EFT.EftClientBackendSession"), "GetProfiles", 1);
-            harmony.Patch(profiles, prefix: Hook(nameof(ProfilesPrefix)), postfix: Hook(nameof(ProfilesPostfix)));
+            ModuleHooks.Patch(profiles, prefix: Hook(nameof(ProfilesPrefix)), postfix: Hook(nameof(ProfilesPostfix)));
         });
         return failed;
     }
@@ -63,7 +63,7 @@ internal static class StatPatches
         var hooked = 0;
         foreach (var method in lambdas.Where(m => PenaltyReader(m)))
         {
-            harmony.Patch(method, postfix: Hook(nameof(MobilitySum)));
+            ModuleHooks.Patch(method, postfix: Hook(nameof(MobilitySum)));
             hooked++;
         }
         if (hooked == 0) throw new MissingMethodException("EquipmentPenaltyComponent penalty lambdas");
@@ -97,7 +97,7 @@ internal static class StatPatches
     private static Type RequiredType(string name) => GameBridge.RuntimeType(name) ?? throw new TypeLoadException(name);
     private static HarmonyMethod Hook(string name) => new HarmonyMethod(typeof(StatPatches), name);
     private static void PatchGetter(Harmony harmony, Type type, string name, string hook) =>
-        harmony.Patch(AccessTools.PropertyGetter(type, name) ?? throw new MissingMemberException(type.FullName, name),
+        ModuleHooks.Patch(AccessTools.PropertyGetter(type, name) ?? throw new MissingMemberException(type.FullName, name),
             postfix: Hook(hook));
 
     // Armor parts registered to an enhanced armor (plates, soft inserts, visors inserted

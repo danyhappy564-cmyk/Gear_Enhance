@@ -144,7 +144,7 @@ internal static class InsertWatch
     internal static void Install(Harmony harmony)
     {
         var address = GameBridge.RuntimeType("EFT.InventoryLogic.SlotItemAddress") ?? throw new TypeLoadException("SlotItemAddress");
-        harmony.Patch(GameBridge.RequiredMethod(address, "RaiseAddEvent", 3), postfix: new HarmonyMethod(typeof(InsertWatch), nameof(Added)));
+        ModuleHooks.Patch(GameBridge.RequiredMethod(address, "RaiseAddEvent", 3), postfix: new HarmonyMethod(typeof(InsertWatch), nameof(Added)));
     }
 
     private static void Added(object __instance, object[] __args)

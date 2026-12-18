@@ -54,22 +54,22 @@ internal static class MythicPatches
             var calculator = Required("EFT.Ballistics.BallisticsCalculator");
             var byRaidId = Array.Find(calculator.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance),
                 m => m.Name == "CreateShot" && Array.Exists(m.GetParameters(), p => p.Name == "playerRaidId" && p.ParameterType == typeof(int)));
-            if (byRaidId != null) harmony.Patch(byRaidId, postfix: Hook(nameof(BulletByRaidId)));
-            else harmony.Patch(GameBridge.RequiredMethod(calculator, "CreateShot", 8), postfix: Hook(nameof(Bullet)));
+            if (byRaidId != null) ModuleHooks.Patch(byRaidId, postfix: Hook(nameof(BulletByRaidId)));
+            else ModuleHooks.Patch(GameBridge.RequiredMethod(calculator, "CreateShot", 8), postfix: Hook(nameof(Bullet)));
         });
         Try("신화 추가 보호 부위 / mythic zones", () =>
         {
             armorType = Required("EFT.InventoryLogic.ArmorComponent");
             plateMask = AccessTools.Property(armorType, "ArmorPlateCollidersMask") ?? throw new MissingMemberException("ArmorComponent.ArmorPlateCollidersMask");
             ownerRoot = Required("EFT.InventoryLogic.IItemOwner").GetProperty("RootItem") ?? throw new MissingMemberException("IItemOwner.RootItem");
-            harmony.Patch(GameBridge.RequiredMethod(armorType, "ShotMatches", 2), postfix: Hook(nameof(Zone)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(armorType, "ShotMatches", 2), postfix: Hook(nameof(Zone)));
         });
         Try("신화 받는 피해 감소 / mythic damage taken", () =>
         {
             var slots = Required("EFT.InventoryLogic.EquipmentSlot");
             wornSlots = Array.ConvertAll(ArmorSlots, name => Enum.Parse(slots, name));
             getSlot = GameBridge.RequiredMethod(Required("EFT.InventoryLogic.InventoryEquipment"), "GetSlot", 1);
-            harmony.Patch(GameBridge.RequiredMethod(Required("EFT.HealthSystem.ActiveHealthController"), "ApplyDamage", 3), prefix: Hook(nameof(Taken)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(Required("EFT.HealthSystem.ActiveHealthController"), "ApplyDamage", 3), prefix: Hook(nameof(Taken)));
         });
         return failed;
     }

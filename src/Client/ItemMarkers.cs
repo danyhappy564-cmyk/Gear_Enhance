@@ -24,10 +24,10 @@ internal static class ItemMarkers
         update = GameBridge.RequiredMethod(grid, "UpdateInfo", 0);
         updateColor = GameBridge.RequiredMethod(basic, "UpdateColor", 0);
         background = AccessTools.Property(basic, "BackgroundColor") ?? throw new MissingFieldException("ItemView.BackgroundColor");
-        harmony.Patch(update, postfix: new HarmonyMethod(typeof(ItemMarkers), nameof(AfterUpdate)));
-        harmony.Patch(GameBridge.RequiredMethod(grid, "GetItemName", 1),
+        ModuleHooks.Patch(update, postfix: new HarmonyMethod(typeof(ItemMarkers), nameof(AfterUpdate)));
+        ModuleHooks.Patch(GameBridge.RequiredMethod(grid, "GetItemName", 1),
             postfix: new HarmonyMethod(typeof(ItemMarkers), nameof(Name)));
-        harmony.Patch(GameBridge.RequiredMethod(basic, "Kill", 0),
+        ModuleHooks.Patch(GameBridge.RequiredMethod(basic, "Kill", 0),
             prefix: new HarmonyMethod(typeof(ItemMarkers), nameof(Kill)));
     }
     // ItemView.Init calls UpdateInfo before SetActive(true). An exception escaping

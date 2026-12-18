@@ -44,14 +44,14 @@ internal static partial class TranscendPatches
         var armor = GameBridge.RuntimeType("EFT.InventoryLogic.ArmorComponent") ?? throw new TypeLoadException("ArmorComponent");
         attempt("방어등급·둔탁상 / armor class · blunt damage", () =>
         {
-            harmony.Patch(GameBridge.RequiredMethod(armor, "ApplyDamage", 7), prefix: new HarmonyMethod(typeof(TranscendPatches), nameof(HitPrefix)) { priority = Priority.First }, finalizer: Hook(nameof(ScopeEnd)));
-            harmony.Patch(GameBridge.RequiredMethod(armor, "SetPenetrationStatus", 1), prefix: Hook(nameof(ClassPrefix)), finalizer: Hook(nameof(ScopeEnd)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(armor, "ApplyDamage", 7), prefix: new HarmonyMethod(typeof(TranscendPatches), nameof(HitPrefix)) { priority = Priority.First }, finalizer: Hook(nameof(ScopeEnd)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(armor, "SetPenetrationStatus", 1), prefix: Hook(nameof(ClassPrefix)), finalizer: Hook(nameof(ScopeEnd)));
         });
         attempt("상인 판매가 / trader price", () =>
         {
             var price = GameBridge.RuntimeType("EFT.Trading.PriceCalculator") ?? throw new TypeLoadException("PriceCalculator");
-            harmony.Patch(GameBridge.RequiredMethod(price, "CalculateBasePriceForSingleItem", 3), prefix: Hook(nameof(PricePrefix)), finalizer: Hook(nameof(ScopeEnd)));
-            harmony.Patch(GameBridge.RequiredMethod(price, "CalculateBuyoutBasePriceForSingleItem", 4), prefix: Hook(nameof(PricePrefix)), finalizer: Hook(nameof(ScopeEnd)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(price, "CalculateBasePriceForSingleItem", 3), prefix: Hook(nameof(PricePrefix)), finalizer: Hook(nameof(ScopeEnd)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(price, "CalculateBuyoutBasePriceForSingleItem", 4), prefix: Hook(nameof(PricePrefix)), finalizer: Hook(nameof(ScopeEnd)));
         });
     }
 

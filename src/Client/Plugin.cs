@@ -299,14 +299,14 @@ public sealed partial class Plugin : BasePlugin
             try { InsertWatch.Install(harmony); }
             catch (Exception ex) { Logger.LogError("Gear Enhance: 방탄판 자동 등록 연결 실패(보험·방탄판 창 등록은 정상) / plate auto-register hook failed: " + ex.GetBaseException().Message); }
             var target = GameBridge.RequiredMethod(GameBridge.RuntimeType("EFT.UI.ItemUiContext"), "GetItemContextInteractions", 1);
-            harmony.Patch(target, postfix: new HarmonyMethod(typeof(Plugin), nameof(MenuPostfix)));
+            ModuleHooks.Patch(target, postfix: new HarmonyMethod(typeof(Plugin), nameof(MenuPostfix)));
             patched = true;
             Logger.LogInfo("Gear Enhance " + EnhanceProtocol.ModVersion + ": 독립 강화·장비 표식·효과음 로드 · 개발자 옵션 "
                 + (developerUnlocked ? "열림" : "잠김(기본 밸런스)"));
         }
         catch (Exception ex)
         {
-            harmony?.UnpatchSelf();
+            ModuleHooks.DisableAll();
             Logger.LogError("SPT API 연결 실패로 Gear Enhance 패치를 취소했습니다: " + ex);
         }
     }
@@ -670,7 +670,7 @@ public sealed partial class Plugin : BasePlugin
     private void OnDestroy()
     {
         syncGeneration++;
-        Close(); harmony?.UnpatchSelf(); StatPatches.Registry.Clear(); ItemMarkers.Clear();
+        Close(); ModuleHooks.DisableAll(); StatPatches.Registry.Clear(); ItemMarkers.Clear();
         feedbackAudio?.Dispose(); feedbackAudio = null;
         ResetSkin();
         if (Instance == this) Instance = null;

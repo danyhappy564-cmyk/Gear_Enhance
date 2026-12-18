@@ -33,9 +33,9 @@ internal static partial class TranscendPatches
         Try("수평 반동 / horizontal recoil", () =>
         {
             var shot = Required("ShotEffector");
-            harmony.Patch(GameBridge.RequiredMethod(shot, "OnWeaponParametersChanged", 0), postfix: Hook(nameof(RecoilBack)));
-            harmony.Patch(GameBridge.RequiredMethod(shot, "SubscribeToWeapon", 4), postfix: Hook(nameof(RecoilAngle)));
-            harmony.Patch(GameBridge.RequiredMethod(shot, "CalculateRecoilParameters", 0), postfix: Hook(nameof(RecoilAngle)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(shot, "OnWeaponParametersChanged", 0), postfix: Hook(nameof(RecoilBack)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(shot, "SubscribeToWeapon", 4), postfix: Hook(nameof(RecoilAngle)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(shot, "CalculateRecoilParameters", 0), postfix: Hook(nameof(RecoilAngle)));
         });
         // Fire rate is compiled into the shot code (no hook on its getter takes there); the burst operation's shot
         // interval is set once it is built, which is what the shot code would have read (fire rate check below).
@@ -48,15 +48,15 @@ internal static partial class TranscendPatches
             shotsTime = AccessTools.Property(operation, "_shotTime") ?? AccessTools.Property(operation, "_shotsTime") ?? throw new MissingFieldException(operation.Name, "_shotTime");
             var ctor = operation.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
                 .SingleOrDefault(c => c.GetParameters().Length == 1 && c.GetParameters()[0].ParameterType != typeof(IntPtr)) ?? throw new MissingMethodException(operation.Name, ".ctor(controller)");
-            harmony.Patch(ctor, postfix: Hook(nameof(AutomaticCreated)));
+            ModuleHooks.Patch(ctor, postfix: Hook(nameof(AutomaticCreated)));
             // Overheating resets the interval from the base rate in Update; corrected ones redo it.
-            harmony.Patch(GameBridge.RequiredMethod(operation, "Update", 1), postfix: Hook(nameof(AutomaticUpdated)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(operation, "Update", 1), postfix: Hook(nameof(AutomaticUpdated)));
             // In-game 2026-10-24: interval 61.5 ms in the log, yet "feels the same" in a raid.
             // Each shot of a transcended weapon is timed so the log shows the real rate.
-            harmony.Patch(GameBridge.RequiredMethod(operation, "InternalOnFireEvent", 0), postfix: Hook(nameof(AutomaticShot)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(operation, "InternalOnFireEvent", 0), postfix: Hook(nameof(AutomaticShot)));
         });
-        Try("과열 / overheat", () => harmony.Patch(GameBridge.RequiredMethod(weapon, "GetShotOverheat", 3), postfix: Hook(nameof(Overheat))));
-        Try("고장 / malfunction", () => harmony.Patch(GameBridge.RequiredMethod(Required("EFT.Player+FirearmController"),
+        Try("과열 / overheat", () => ModuleHooks.Patch(GameBridge.RequiredMethod(weapon, "GetShotOverheat", 3), postfix: Hook(nameof(Overheat))));
+        Try("고장 / malfunction", () => ModuleHooks.Patch(GameBridge.RequiredMethod(Required("EFT.Player+FirearmController"),
             "GetTotalMalfunctionChance", 7), postfix: Hook(nameof(Malfunction))));
         InstallScopes(harmony, Try);
         Try("검사 화면 수치 / inspection values", () =>
@@ -67,7 +67,7 @@ internal static partial class TranscendPatches
             var ctor = weapon.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
                 .SingleOrDefault(c => c.GetParameters().Length == 2 && c.GetParameters()[0].ParameterType == typeof(string))
                 ?? throw new MissingMethodException(weapon.FullName, ".ctor(string, WeaponTemplate)");
-            harmony.Patch(ctor, postfix: Hook(nameof(WeaponCreated)));
+            ModuleHooks.Patch(ctor, postfix: Hook(nameof(WeaponCreated)));
         });
         return failed;
     }
