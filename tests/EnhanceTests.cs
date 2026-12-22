@@ -37,6 +37,8 @@ public sealed class EnhanceTests
         public override SptProfile Profile(MongoId session) => session == Session ? Saved : null!;
         public override bool Eligible(MongoId template) => IsEligible;
         public double TemplateDurability { get; set; }
+        public bool Holds { get; set; } = true;
+        public override bool HoldsDurability(MongoId template) => Holds;
         public override double TemplateMaxDurability(MongoId template) => TemplateDurability;
         public bool Part { get; set; }
         public override bool IsArmorPart(MongoId template) => Part;
@@ -188,6 +190,18 @@ public sealed class EnhanceTests
         rig.Execute(rig.Quote(0, FailureMode.ZeroDurability));
         Assert.Equal(0, rig.Item.Upd!.Repairable!.Durability);
         Assert.Equal(60, rig.Item.Upd.Repairable.MaxDurability);
+    }
+
+    [Fact]
+    public void A_zero_durability_failure_makes_no_record_on_gear_that_holds_none()
+    {
+        // A cloth balaclava (armor class 0) has a template maximum of 100, but no durability in game.
+        var rig = new Rig();
+        rig.Item.Upd = null;
+        rig.Backend.TemplateDurability = 100;
+        rig.Backend.Holds = false;
+        rig.Execute(rig.Quote(0, FailureMode.ZeroDurability));
+        Assert.Null(rig.Item.Upd?.Repairable);
     }
 
     [Theory]

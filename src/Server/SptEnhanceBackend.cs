@@ -55,6 +55,11 @@ public class SptEnhanceBackend(SaveServer saves, ItemHelper items, InventoryHelp
     // Template maximum durability; the base of the armor 2nd transcendence grant.
     public virtual double TemplateMaxDurability(MongoId template) => items.GetItem(template).Value?.Properties?.MaxDurability ?? 0;
 
+    // Whether the game gives the item a durability of its own: weapons, and armor of class 1 or more
+    // (SPT's own repair rule). Class 0 headwear and masks carry a template maximum that nothing uses.
+    public virtual bool HoldsDurability(MongoId template) =>
+        IsWeapon(template) || items.GetItem(template).Value?.Properties?.ArmorClass is > 0;
+
     public virtual IEnumerable<(MongoId Session, SptProfile Profile)> Profiles() =>
         saves.GetProfiles().Select(p => (p.Key, p.Value));
 

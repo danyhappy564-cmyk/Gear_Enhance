@@ -56,6 +56,10 @@ public sealed partial class EnhanceService
     {
         var itemId = target.Id.ToString();
         if (!TranscendRules.Valid(track)) throw Loc.Argument("초월 종류를 골라 주세요.", "Choose a transcendence track.");
+        // The armor 2nd track only adds max durability. Armor with slots keeps it: its parts take the grant.
+        if (track == TranscendTrack.Second && !weapon && !backend.HoldsDurability(target.Template) && backend.SlotNames(target.Template).Count == 0)
+            throw Loc.Invalid("이 장비는 게임에서 내구도가 없어 2성 초월(최대 내구도) 효과를 받을 수 없습니다.",
+                "This gear has no durability in game, so 2-star transcendence (max durability) would do nothing.");
         var tracks = state.Tracks.GetValueOrDefault(itemId);
         var stars = Stars(state, itemId);
         if (tracks == null || tracks.Count == 0 || stars < TranscendRules.StarsNeeded(track))
@@ -201,6 +205,8 @@ public sealed partial class EnhanceService
                 if (id != armorId && registered?.Contains(id) != true) continue;
                 // A plate bought new carries no durability record (the game reads it as full);
                 // it is created below at the template maximum before the grant goes on.
+                // Gear without a durability of its own (a cloth balaclava) gets none.
+                if (!backend.HoldsDurability(item.Template)) continue;
                 var baseMax = backend.TemplateMaxDurability(item.Template);
                 if (double.IsFinite(baseMax) && baseMax > 0)
                     want[id] = (item, Math.Round(baseMax * TranscendEffects.MaxDurability(level, tuning) / 100, 2));
@@ -286,6 +292,13 @@ public sealed partial class EnhanceService
         {
             var armor = items.First(i => i.Id.ToString() == armorId);
             if (backend.IsWeapon(armor.Template) || backend.IsArmorPart(armor.Template)) continue;
+            // Older versions made a durability record on gear that has no durability in game.
+            if (state.Grants.TryGetValue(armorId, out var stray) && !backend.HoldsDurability(armor.Template))
+            {
+                if (armor.Upd != null) armor.Upd.Repairable = null;
+                RemoveGrant(state, armorId);
+                if (!changed.Contains(armor)) changed.Add(armor);
+            }
             var parts = Parts(profile, armorId);
             EnsureInserts(state, armorId, parts);
             if (autoRegister && Unregistered(state, armorId, parts) > 0 && Free(state, armorId, parts, settings))

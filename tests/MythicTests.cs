@@ -41,6 +41,7 @@ public sealed class MythicTests
         public override double Draw() => Draws.Count > 0 ? Draws.Dequeue() : DrawValue;
         public override SptProfile Profile(MongoId session) => session == Session ? Saved : null!;
         public override bool Eligible(MongoId template) => template == VestTpl || template == PlateTpl || template == GunTpl;
+        public override bool HoldsDurability(MongoId template) => true;
         public override bool IsWeapon(MongoId template) => template == GunTpl;
         public override bool IsArmorPart(MongoId template) => template == PlateTpl;
         public override HashSet<string> SlotNames(MongoId template) => template == VestTpl ? ["Front_plate"] : [];

@@ -40,6 +40,7 @@ public sealed class PrestigeTests
         public override double Draw() => 0.5;
         public override SptProfile Profile(MongoId session) => session == Session ? Saved : null!;
         public override bool Eligible(MongoId template) => template != RubleTpl;
+        public override bool HoldsDurability(MongoId template) => true;
         public override bool IsWeapon(MongoId template) => false;
         public override bool IsArmorPart(MongoId template) => template == PlateTpl;
         public override HashSet<string> SlotNames(MongoId template) => template == VestTpl ? ["Front_plate"] : [];

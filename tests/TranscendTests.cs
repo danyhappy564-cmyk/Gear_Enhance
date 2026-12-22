@@ -31,6 +31,8 @@ public sealed class TranscendTests
     private static readonly MongoId CheapPlateTpl = new("bbbbbbbbbbbbbbbbbbbbbbbb");
     private static readonly MongoId DearPlateTpl = new("cccccccccccccccccccccccc");
     private static readonly MongoId GunTpl = new("eeeeeeeeeeeeeeeeeeeeeeee");
+    private static readonly MongoId MaskTpl = new("dddddddddddddddddddddddd");
+    private static readonly MongoId Mask = new("7777777777777777777777aa");
     private static readonly MongoId RubleTpl = new("5449016a4bdc2d6f028b456f");
     private static readonly JsonUtil Json = new([new SptJsonConverterRegistrator()]);
     private static readonly string[] MaterialTemplates =
@@ -51,12 +53,13 @@ public sealed class TranscendTests
         public override double Draw() => DrawValue;
         public override SptProfile Profile(MongoId session) => session == Session ? Saved : null!;
         public override IEnumerable<(MongoId Session, SptProfile Profile)> Profiles() => [(Session, Saved)];
-        public override bool Eligible(MongoId template) => template == VestTpl || template == CheapPlateTpl || template == DearPlateTpl || template == GunTpl;
+        public override bool Eligible(MongoId template) => template == VestTpl || template == CheapPlateTpl || template == DearPlateTpl || template == GunTpl || template == MaskTpl;
+        public override bool HoldsDurability(MongoId template) => template != MaskTpl;
         public override bool IsWeapon(MongoId template) => template == GunTpl;
         public override bool Automatic(MongoId template) => template == GunTpl && AutomaticGun;
         public override bool IsArmorPart(MongoId template) => template == CheapPlateTpl || template == DearPlateTpl;
         public override double TemplateMaxDurability(MongoId template) =>
-            template == VestTpl ? 50 : template == CheapPlateTpl ? 30 : template == DearPlateTpl ? 40 : template == GunTpl ? 100 : 0;
+            template == VestTpl ? 50 : template == CheapPlateTpl ? 30 : template == DearPlateTpl ? 40 : template == GunTpl || template == MaskTpl ? 100 : 0;
         public override HashSet<string> SlotNames(MongoId template) => template == VestTpl ? ["Front_plate", "Back_plate"] : [];
         public override (double, string) Price(MongoId template, PriceBasis basis) =>
             (template == VestTpl ? 100000 : template == CheapPlateTpl ? 10000 : template == DearPlateTpl ? 50000
@@ -403,6 +406,53 @@ public sealed class TranscendTests
         Assert.True(rig.State.Grants.ContainsKey(Twin.ToString()));
         Assert.Contains(rig.Changed, i => i.Id == Twin);
         Assert.Equal(0, rig.Manage(EnhanceAction.RegisterInserts).DurabilityPending);
+    }
+
+    // User 2026-12-22: a transcended Ghost balaclava (armor class 0, template maximum 100) flickered and
+    // stuttered the game. It has no durability in game, so it gets no durability record.
+    private static Rig MaskRig(int second)
+    {
+        var rig = new Rig(3);
+        rig.Add(Mask, MaskTpl, Stash, "hideout", 100);
+        rig.Item(Mask).Upd = new() { StackObjectsCount = 1 };
+        rig.State.Tracks[Mask.ToString()] = new() { [EnhancePath.Mobility] = 15 };
+        rig.State.EvolvedItems.Add(Mask.ToString());
+        rig.State.ThirdStarItems.Add(Mask.ToString());
+        if (second > 0) rig.State.Transcend[Mask.ToString()] = new() { Second = second };
+        return rig;
+    }
+
+    [Fact]
+    public void Gear_that_holds_no_durability_gets_no_record_from_transcendence()
+    {
+        var rig = MaskRig(2);
+        rig.Sync();
+        Assert.Null(rig.Item(Mask).Upd!.Repairable);
+        Assert.False(rig.State.Grants.ContainsKey(Mask.ToString()));
+        Assert.DoesNotContain(rig.Changed, i => i.Id == Mask);
+    }
+
+    [Fact]
+    public void A_record_made_on_such_gear_by_an_older_version_is_removed_once()
+    {
+        var rig = MaskRig(2);
+        rig.Item(Mask).Upd!.Repairable = new() { Durability = 112, MaxDurability = 112 };
+        rig.State.Grants[Mask.ToString()] = new() { Amount = 12, ArmorId = Mask.ToString() };
+        rig.Sync();
+        Assert.Null(rig.Item(Mask).Upd!.Repairable);
+        Assert.Equal(1, rig.Item(Mask).Upd!.StackObjectsCount);
+        Assert.False(rig.State.Grants.ContainsKey(Mask.ToString()));
+        Assert.Contains(rig.Changed, i => i.Id == Mask);
+        rig.Sync();
+        Assert.DoesNotContain(rig.Changed, i => i.Id == Mask);
+    }
+
+    [Fact]
+    public void Max_durability_transcendence_is_not_sold_for_such_gear()
+    {
+        var rig = MaskRig(0);
+        Assert.Throws<InvalidOperationException>(() => rig.Quote(TranscendTrack.Second, Mask));
+        Assert.Equal(TranscendTrack.Third, rig.Quote(TranscendTrack.Third, Mask).Transcend);
     }
 
     [Fact]

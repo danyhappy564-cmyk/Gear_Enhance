@@ -964,7 +964,7 @@ public sealed partial class EnhanceService(SptEnhanceBackend backend, JsonUtil s
     private UpdRepairable? Repairable(Item item)
     {
         if (item.Upd?.Repairable != null) return item.Upd.Repairable;
-        var full = backend.TemplateMaxDurability(item.Template);
+        var full = backend.HoldsDurability(item.Template) ? backend.TemplateMaxDurability(item.Template) : 0;
         if (full <= 0) return null;
         item.Upd ??= new Upd();
         return item.Upd.Repairable = new UpdRepairable { Durability = full, MaxDurability = full };
