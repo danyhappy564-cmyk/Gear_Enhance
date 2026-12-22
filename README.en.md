@@ -15,6 +15,8 @@ If you enjoy the mod, please consider a donation: https://buymeacoffee.com/real_
 
 A client and server mod for SPT **5.0**. Right-click a weapon or armor in your stash to open **장비 강화 (Enhance gear)**, review the selected attribute, effects, success chance, cost, and failure outcome, then make an attempt. Armor plates and soft armor are enhanced with their parent armor and have no separate menu.
 
+On SPT 4.1, use the [previous release (1.4.3)](https://github.com/danyhappy564-cmyk/Gear_Enhance/releases/tag/1.4.3). Its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Gear_Enhance/tree/refs/heads/4.1).
+
 **2.0.0**: Ported to SPT 5.0. Features, settings, and the protocol version (13) are the same as 1.4.3.
 
 **1.4.3**: EquipmentIsEternal compatibility — equipment returned by that mod after death keeps its enhancements, and no enhancement insurance copy is sent (server changes only).
