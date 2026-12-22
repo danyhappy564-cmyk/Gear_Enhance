@@ -7,7 +7,7 @@
 
 The full changelog (48 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-005.md`](changelog/CHANGELOG-005.md)). Per-release summaries: [Releases](../../releases).
 
-# Equipment Enhancement — Gear Enhance 2.0.0
+# Equipment Enhancement — Gear Enhance 2.0.1
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-후원하기-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
@@ -16,6 +16,8 @@ If you enjoy the mod, please consider a donation: https://buymeacoffee.com/real_
 A client and server mod for SPT **5.0**. Right-click a weapon or armor in your stash to open **장비 강화 (Enhance gear)**, review the selected attribute, effects, success chance, cost, and failure outcome, then make an attempt. Armor plates and soft armor are enhanced with their parent armor and have no separate menu.
 
 On SPT 4.1, use the [previous release (1.4.3)](https://github.com/danyhappy564-cmyk/Gear_Enhance/releases/tag/1.4.3). Its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Gear_Enhance/tree/refs/heads/4.1).
+
+**2.0.1**: Fixed items flickering and the game slowing down after transcending gear that has no armor class (such as a cloth balaclava), and enhancement records not arriving on the first login.
 
 **2.0.0**: Ported to SPT 5.0. Features, settings, and the protocol version (13) are the same as 1.4.3.
 
@@ -41,8 +43,8 @@ Design documents: [Detailed design](docs/DESIGN-1.4.0.md) · [One-page summary](
 ## Installation
 
 1. Close the server and game, and back up your profile.
-2. Extract `GearEnhance-2.0.0.zip` into your SPT **5.0** folder, replacing both `BepInEx/plugins/GearEnhance/` and `SPT_Runtime/user/mods/GearEnhance/`.
-3. **Update both the client and server to 2.0.0**, including `BepInEx/plugins/GearEnhance/fonts/` (Noto Sans KR, Rajdhani, and font licenses) and `lang/` (Russian, Chinese, and a blank translation template). Without the fonts, the old fonts are used. Without the `lang` folder, translations embedded in the DLL still work.
+2. Extract `GearEnhance-2.0.1.zip` into your SPT **5.0** folder, replacing both `BepInEx/plugins/GearEnhance/` and `SPT_Runtime/user/mods/GearEnhance/`.
+3. **Update both the client and server to 2.0.1**, including `BepInEx/plugins/GearEnhance/fonts/` (Noto Sans KR, Rajdhani, and font licenses) and `lang/` (Russian, Chinese, and a blank translation template). Without the fonts, the old fonts are used. Without the `lang` folder, translations embedded in the DLL still work.
 4. Restart the server and game. **The protocol version is 13.** Updating only one side blocks enhancement with a message asking you to update both; saved enhancement records are not deleted. All 1.4.1 records (including enhancement levels, star evolution, and Transcendence carried over from 1.3.0) and F12 settings are retained. 2.0.0 still uses protocol version 13.
 
 Downgrading to 1.2.0 or earlier disables Transcendence records and increased maximum durability handling. Keep client and server versions matched when downgrading, and retain your backups.
@@ -407,9 +409,9 @@ Requirements: **.NET SDK 10**. Game references come from the SPT NuGet packages,
 
 1. Open **`GearEnhance.sln`** in the repository root. Opening only `tests/GearEnhance.Tests.csproj` excludes the full packaging project.
 2. Select **Release** in the top configuration selector, then choose **Build → Build Solution**.
-3. On success, **`Build/GearEnhance-2.0.0.zip`** is created. It packages client/server DLLs, fonts and font licenses from `fonts`, translation files from `lang`, README, and LICENSE in the installation folder structure.
+3. On success, **`Build/GearEnhance-2.0.1.zip`** is created. It packages client/server DLLs, fonts and font licenses from `fonts`, translation files from `lang`, README, and LICENSE in the installation folder structure.
 
-`GearEnhance.Package` (the project that packages both DLLs into an installation ZIP) compresses them through MSBuild after building. No Python or separate archive tool is required. Even a Release build with no file changes recreates the ZIP; Debug builds do not. **This process does not copy to the game folder or start the server/game.** For installation, match both client and server to 2.0.0 and include `fonts`. Protocol version is 13; mismatches are rejected with an instruction to update both sides. Rejection does not delete saved enhancement records.
+`GearEnhance.Package` (the project that packages both DLLs into an installation ZIP) compresses them through MSBuild after building. No Python or separate archive tool is required. Even a Release build with no file changes recreates the ZIP; Debug builds do not. **This process does not copy to the game folder or start the server/game.** For installation, match both client and server to 2.0.1 and include `fonts`. Protocol version is 13; mismatches are rejected with an instruction to update both sides. Rejection does not delete saved enhancement records.
 
 The same solution can be used from the command line.
 
@@ -425,7 +427,7 @@ With Python 3.12+, the existing script can run both check suites as well. No ext
 python tools/build.py --spt-root "<SPT folder>"
 ```
 
-After all checks pass, the same MSBuild compression target used by Visual Studio creates `Build/GearEnhance-2.0.0.zip`.
+After all checks pass, the same MSBuild compression target used by Visual Studio creates `Build/GearEnhance-2.0.1.zip`.
 
 In the cloud's compile-only reference environment:
 
