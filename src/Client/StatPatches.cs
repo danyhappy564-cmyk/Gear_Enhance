@@ -43,7 +43,7 @@ internal static class StatPatches
         });
         Try("프로필 동기화 / profile sync", () =>
         {
-            var profiles = GameBridge.RequiredMethod(RequiredType("EFT.EftClientBackendSession"), "GetProfiles", 1);
+            var profiles = GameBridge.RequiredMethod(RequiredType("EFT.EftClientBackendSession"), "SetProfiles", 1);
             ModuleHooks.Patch(profiles, prefix: Hook(nameof(ProfilesPrefix)), postfix: Hook(nameof(ProfilesPostfix)));
         });
         return failed;
@@ -209,17 +209,17 @@ internal static class StatPatches
     // Last loaded backend session, for the background sync of mail-returned gear.
     internal static object Session;
     private static void ProfilesPrefix() { Registry.Clear(); ItemMarkers.Clear(); }
-    // The game's profile task is a native one: it cannot be wrapped, so it is watched and the sync runs after it.
-    private static void ProfilesPostfix(object __instance, Il2CppSystem.Threading.Tasks.Task __result)
+    // Every way the profiles arrive ends in SetProfiles: the first login (the mode selection screen loads them
+    // itself, without GetProfiles) and the reload after a raid. The profile is in place when it returns.
+    private static void ProfilesPostfix(object __instance)
     {
         Session = __instance;
-        _ = AfterProfiles(__result, __instance);
+        _ = AfterProfiles(__instance);
     }
-    private static async Task AfterProfiles(Il2CppSystem.Threading.Tasks.Task original, object session)
+    private static async Task AfterProfiles(object session)
     {
         try
         {
-            for (var waited = 0; original != null && !original.IsCompleted && waited < 600; waited++) await Task.Delay(100);
             if (Plugin.Instance != null) await Plugin.Instance.SyncEffects(session);
         }
         catch (Exception ex) { Plugin.LogInfo("프로필 뒤 강화 효과 동기화 실패: " + ex.GetBaseException().Message); }

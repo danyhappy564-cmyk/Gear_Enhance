@@ -122,8 +122,8 @@ public sealed class GameApiTests
         var equipment = game.MainModule.GetType("EFT.Player").Methods.Single(m => m.Name == "RecalculateEquipmentParams");
         foreach (var getter in new[] { "get_SpeedPenalty", "get_MousePenalty", "get_WeaponErgonomicPenalty" })
             AssertCalls(equipment, getter);
-        var profiles = game.MainModule.GetType("EFT.EftClientBackendSession").Methods.Single(m => m.Name == "GetProfiles");
-        Assert.Equal("System.Threading.Tasks.Task", profiles.ReturnType.FullName);
+        var profiles = game.MainModule.GetType("EFT.EftClientBackendSession").Methods.Single(m => m.Name == "SetProfiles");
+        Assert.Single(profiles.Parameters);
         var icon = game.MainModule.GetType("EFT.UI.DragAndDrop.ItemViewFactory").Methods.Single(m => m.Name == "LoadItemIcon");
         Assert.Equal(3, icon.Parameters.Count);
         Assert.Equal("ItemIcon", icon.ReturnType.FullName);
