@@ -105,9 +105,8 @@ public sealed partial class Plugin
     private static object LoadedRound(object gun)
     {
         if (gun == null) return null;
-        if (GameBridge.Get(gun, "Chambers") is Array chambers)
-            foreach (var slot in chambers)
-                if (GameBridge.Get(slot, "ContainedItem") is object chambered) return chambered;
+        foreach (var slot in GameBridge.Items(GameBridge.Get(gun, "Chambers")))
+            if (GameBridge.Get(slot, "ContainedItem") is object chambered) return chambered;
         var magazine = AccessTools.Method(GameBridge.Real(gun).GetType(), "GetCurrentMagazine")?.Invoke(GameBridge.Real(gun), null);
         return GameBridge.Get(GameBridge.Get(magazine, "Cartridges"), "Last");
     }

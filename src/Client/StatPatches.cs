@@ -174,6 +174,8 @@ internal static class StatPatches
         return free;
     }
 
+    internal static void Forget() => penaltyFree.Clear();
+
     private static int ArmorLevel(string id) => (Registry.Find(id, EnhancePath.ArmorDurability)?.Level ?? 0)
         + (Registry.Find(id, EnhancePath.Mobility)?.Level ?? 0);
 

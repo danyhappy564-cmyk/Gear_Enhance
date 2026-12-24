@@ -43,6 +43,8 @@ internal static class MythicPatches
         var gameWorld = GameBridge.RuntimeType("EFT.GameWorld");
         var singleton = gameWorld == null ? null : GameBridge.RuntimeType("Comfort.Common.Singleton`1")?.MakeGenericType(gameWorld);
         worldInstance = singleton == null ? null : AccessTools.Property(singleton, "Instance");
+        Try("레이드 끝 정리 / raid end", () => ModuleHooks.Patch(typeof(EFT.GameWorld).GetMethod("Dispose", Type.EmptyTypes)
+            ?? throw new MissingMethodException("GameWorld.Dispose"), prefix: Hook(nameof(RaidOver))));
         Try("신화 탄 불이익 감소 / mythic ammo penalties", () => AmmoPatches.Install(harmony));
         Try("신화 탄 데미지·관통 / mythic bullets", () =>
         {
@@ -63,6 +65,8 @@ internal static class MythicPatches
             plateMask = AccessTools.Property(armorType, "ArmorPlateCollidersMask") ?? throw new MissingMemberException("ArmorComponent.ArmorPlateCollidersMask");
             ownerRoot = Required("EFT.InventoryLogic.IItemOwner").GetProperty("RootItem") ?? throw new MissingMemberException("IItemOwner.RootItem");
             ModuleHooks.Patch(GameBridge.RequiredMethod(armorType, "ShotMatches", 2), postfix: Hook(nameof(Zone)));
+            // Built-in armor and visors use this subclass, and the base check is compiled into its own.
+            ModuleHooks.Patch(GameBridge.RequiredMethod(Required("EFT.InventoryLogic.CompositeArmorComponent"), "ShotMatches", 2), postfix: Hook(nameof(Zone)));
         });
         Try("신화 받는 피해 감소 / mythic damage taken", () =>
         {
@@ -155,6 +159,8 @@ internal static class MythicPatches
             if (holder == null) return;
             var zone = __args[0]?.ToString();
             if (zone == null || Array.IndexOf(Registry.MythicZones(holder), zone) < 0) return;
+            // A raised visor covers nothing.
+            if (GameBridge.Get(GameBridge.Get(__instance, "Togglable"), "On") is false) return;
             __result = true;
             Noted(zone);
         }
@@ -177,6 +183,13 @@ internal static class MythicPatches
     // Id of the mythic armor whose extra zones this component carries, or null. The carrier is
     // the armor itself or one of the parts in its slots: the highest class non-plate armor.
     private static readonly Dictionary<object, (double At, object Carrier)> carriers = new Dictionary<object, (double, object)>(NativeKey.Instance);
+    // Raid end: one raid object kept in a static field keeps that whole raid in memory.
+    private static void RaidOver()
+    {
+        carriers.Clear(); world = null; mainEquipment = null; mainProfile = null; mainRaidId = -1;
+        StatPatches.Forget();
+    }
+
     private static string Holder(object item)
     {
         var id = CloneLinks.EffectId(item);

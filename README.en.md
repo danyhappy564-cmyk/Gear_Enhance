@@ -5,7 +5,7 @@
 
 ## Changelog
 
-The full changelog (48 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-005.md`](changelog/CHANGELOG-005.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (50 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-005.md`](changelog/CHANGELOG-005.md)). Per-release summaries: [Releases](../../releases).
 
 # Equipment Enhancement — Gear Enhance 2.0.1
 

@@ -46,9 +46,9 @@ internal static partial class TranscendPatches
             var operation = Nested(Required("EFT.Player+FirearmController")).FirstOrDefault(t => t.Name == "AutomaticFireOperation")
                 ?? throw new TypeLoadException("AutomaticFireOperation");
             shotsTime = AccessTools.Property(operation, "_shotTime") ?? AccessTools.Property(operation, "_shotsTime") ?? throw new MissingFieldException(operation.Name, "_shotTime");
-            var ctor = operation.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                .SingleOrDefault(c => c.GetParameters().Length == 1 && c.GetParameters()[0].ParameterType != typeof(IntPtr)) ?? throw new MissingMethodException(operation.Name, ".ctor(controller)");
-            ModuleHooks.Patch(ctor, postfix: Hook(nameof(AutomaticCreated)));
+            // The constructor is compiled into the weapon's operation table, so a hook on it never runs.
+            // Start is virtual and runs at every trigger pull, before the first shot is timed.
+            ModuleHooks.Patch(AccessTools.DeclaredMethod(operation, "Start", Type.EmptyTypes) ?? throw new MissingMethodException(operation.Name, "Start"), prefix: Hook(nameof(AutomaticStarting)));
             // Overheating resets the interval from the base rate in Update; corrected ones redo it.
             ModuleHooks.Patch(GameBridge.RequiredMethod(operation, "Update", 1), postfix: Hook(nameof(AutomaticUpdated)));
             // In-game 2026-10-24: interval 61.5 ms in the log, yet "feels the same" in a raid.
@@ -64,10 +64,7 @@ internal static partial class TranscendPatches
             var attributeIds = Required("EFT.InventoryLogic.EItemAttributeId");
             recoilBackId = Enum.Parse(attributeIds, "RecoilBack");
             fireRateId = Enum.Parse(attributeIds, "FireRate");
-            var ctor = weapon.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                .SingleOrDefault(c => c.GetParameters().Length == 2 && c.GetParameters()[0].ParameterType == typeof(string))
-                ?? throw new MissingMethodException(weapon.FullName, ".ctor(string, WeaponTemplate)");
-            ModuleHooks.Patch(ctor, postfix: Hook(nameof(WeaponCreated)));
+            ModuleHooks.Patch(GameBridge.RequiredMethod(typeof(EFT.UI.ItemSpecificationPanel), "Show", 11), prefix: Hook(nameof(InspectionOpened)));
         });
         return failed;
     }
@@ -132,8 +129,8 @@ internal static partial class TranscendPatches
     // Same rule as the server: an automatic or burst mode means the fire rate track.
     internal static bool Automatic(object weapon)
     {
-        if (!(GameBridge.Get(weapon, "WeapFireType") is Array modes)) return false;
-        foreach (var mode in modes)
+        // A game array is not a System.Array; Items reads both.
+        foreach (var mode in GameBridge.Items(GameBridge.Get(weapon, "WeapFireType")))
         {
             var name = mode?.ToString();
             if (name == "fullauto" || name == "burst") return true;
@@ -243,10 +240,11 @@ internal static partial class TranscendPatches
     // One line per weapon per game session, so the in-game log shows what the shot timer got.
     private static readonly HashSet<string> fireRateLogged = new HashSet<string>();
 
-    // Runs when a weapon with full auto is drawn (not per shot). The interval must already be
+    // Runs when the trigger is pulled in full auto (not per shot). The interval must already be
     // 60 / (base + bonus) through the rewritten read; if it is not, it is set here and logged.
-    private static void AutomaticCreated(object __instance)
+    private static void AutomaticStarting(object __instance)
     {
+        if (!Registry.HasTranscend && !Plugin.Detailed && fireRateLogged.Count > 0) return;
         try
         {
             var weapon = GameBridge.Get(__instance, "Weapon") ?? GameBridge.Get(GameBridge.Get(__instance, "Controller"), "Item");
